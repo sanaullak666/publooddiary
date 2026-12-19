@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light" data-palette="mono">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14213D">
+  <meta name="theme-color" content="#efefed">
   <title>Update Donation Record · PU Blood Diary</title>
+  <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=2.0.0">
+  <link rel="stylesheet" href="/css/style.css?v=3.0.0">
 </head>
 <body>
 
-  <!-- ===== NAVBAR ===== -->
+  <!-- ===== FLOATING PILL NAVBAR ===== -->
   <header class="site-header">
     <div class="header-container">
       <a href="/" class="brand-wrapper">
@@ -19,13 +20,11 @@
           <img src="/images/pondilogo.png" alt="Pondicherry University" class="header-logo-pu">
           <img src="/images/40yearslogo.jpg" alt="40 Years" class="header-logo-40">
         </div>
-        <div class="brand-text ms-2">
+        <div class="brand-text">
           <h1>PU Blood Diary</h1>
           <span class="brand-tagline">An initiative by NSS Pondicherry University</span>
         </div>
       </a>
-
-      <button class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars"></i></button>
 
       <ul class="nav-links">
         <li><a href="/" class="nav-link"><i class="fas fa-home"></i> Home</a></li>
@@ -33,25 +32,29 @@
         <li><a href="/update-donation" class="nav-link active"><i class="fas fa-calendar-alt"></i> Update</a></li>
         <li><a href="/search" class="nav-link"><i class="fas fa-hand-holding-medical"></i> Request Blood</a></li>
       </ul>
+
+      <div class="header-controls">
+        <button type="button" class="cb-icon-btn" data-cb-theme-toggle aria-label="Switch to dark mode" title="Toggle theme">
+          <i class="fas fa-moon"></i>
+        </button>
+        <button type="button" class="cb-icon-btn" data-cb-palette-trigger aria-expanded="false" aria-controls="cbAppearancePopover" aria-label="Change colour palette" title="Appearance">
+          <i class="fas fa-palette"></i>
+        </button>
+        <button type="button" class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars"></i></button>
+      </div>
     </div>
   </header>
 
   <!-- ===== MAIN UPDATE CONTENT ===== -->
   <main class="main-content">
-    <div class="glass-card" style="max-width: 650px; margin: 0 auto;">
+    <div class="glass-card cb-land" style="max-width: 680px; width:100%; margin: 0 auto;">
       <div class="card-header">
-        <h1 class="card-title" style="color:var(--primary-red);">
-          <i class="fas fa-history me-2"></i> Update Donation Record
-        </h1>
-        <p class="card-subtitle">An initiative by NSS Pondicherry University</p>
+        <h1 class="card-title">Update Donation Record</h1>
+        <p class="card-subtitle">Look up your donor profile using your University Register Number or Email to update your last donation date.</p>
       </div>
 
-      <p class="card-subtitle" style="font-size:0.95rem; margin:0 0 1.5rem;">
-        Registered donors can search their profile below using their <strong>University Register Number</strong> or <strong>Registered Email</strong> to update their <strong>Last Blood Donated Date</strong>.
-      </p>
-
       <!-- Step 1: Donor Lookup -->
-      <form id="donorLookupForm" style="margin-bottom: 2rem;">
+      <form id="donorLookupForm" style="margin-bottom: 1.5rem;">
         <div class="form-group">
           <label class="form-label" for="identifier">University Register Number OR Registered Email <span class="required">*</span></label>
           <div class="lookup-row">
@@ -65,8 +68,8 @@
 
       <!-- Step 2: Verified Profile & Date Form -->
       <div id="donorInfoCard" class="conditional-box donor-info-card">
-        <h3><i class="fas fa-check-circle text-primary-red me-2"></i> Verified Donor Profile</h3>
-        
+        <h3><i class="fas fa-check-circle me-1"></i> Verified Donor Profile</h3>
+
         <div class="donor-profile-grid">
           <p><strong>Name:</strong> <span id="dispName">-</span></p>
           <p><strong>Blood Group:</strong> <span id="dispBloodGroup" class="badge-blood">-</span></p>
@@ -76,7 +79,7 @@
         </div>
 
         <form id="donationUpdateForm">
-          <div class="form-group" style="margin-bottom:1.5rem;">
+          <div class="form-group" style="margin-bottom:1.25rem;">
             <label class="form-label" for="new_donation_date">New Last Blood Donated Date <span class="required">*</span></label>
             <input type="date" id="new_donation_date" name="new_donation_date" class="form-control" required>
             <span class="form-hint">Future dates are not allowed.</span>
@@ -87,7 +90,6 @@
           </button>
         </form>
       </div>
-
     </div>
   </main>
 
@@ -98,13 +100,12 @@
       <img src="/images/pondilogo.png" alt="PU Logo" class="footer-logo-img">
       <img src="/images/40yearslogo.jpg" alt="40 Years Logo" class="footer-logo-img" style="border-radius:4px;">
     </div>
-    <div class="footer-brand"><i class="fas fa-droplet text-primary-red"></i> PU Blood Diary</div>
+    <div class="footer-brand"><i class="fas fa-droplet"></i> PU Blood Diary</div>
     <div class="footer-tagline">An initiative by NSS Pondicherry University</div>
-    <div class="footer-copyright">
-      &copy; NSS Pondicherry University. All Rights Reserved.
-    </div>
+    <div class="footer-copyright">&copy; NSS Pondicherry University. All Rights Reserved.</div>
   </footer>
 
+  <script src="/js/corbel-ui.js?v=3.0.0"></script>
   <script src="/js/main.js?v=1.0.2"></script>
   <script src="/js/update-donation.js?v=1.0.2"></script>
 </body>

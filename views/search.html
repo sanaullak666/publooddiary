@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light" data-palette="mono">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14213D">
+  <meta name="theme-color" content="#efefed">
   <title>Request Blood Donor · PU Blood Diary</title>
+  <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=2.0.0">
+  <link rel="stylesheet" href="/css/style.css?v=3.0.0">
 </head>
 <body>
 
-  <!-- ===== NAVBAR ===== -->
+  <!-- ===== FLOATING PILL NAVBAR ===== -->
   <header class="site-header">
     <div class="header-container">
       <a href="/" class="brand-wrapper">
@@ -19,13 +20,11 @@
           <img src="/images/pondilogo.png" alt="Pondicherry University" class="header-logo-pu">
           <img src="/images/40yearslogo.jpg" alt="40 Years" class="header-logo-40">
         </div>
-        <div class="brand-text ms-2">
+        <div class="brand-text">
           <h1>PU Blood Diary</h1>
           <span class="brand-tagline">An initiative by NSS Pondicherry University</span>
         </div>
       </a>
-
-      <button class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars"></i></button>
 
       <ul class="nav-links">
         <li><a href="/" class="nav-link"><i class="fas fa-home"></i> Home</a></li>
@@ -33,29 +32,36 @@
         <li><a href="/update-donation" class="nav-link"><i class="fas fa-calendar-alt"></i> Update</a></li>
         <li><a href="/search" class="nav-link active"><i class="fas fa-hand-holding-medical"></i> Request Blood</a></li>
       </ul>
+
+      <div class="header-controls">
+        <button type="button" class="cb-icon-btn" data-cb-theme-toggle aria-label="Switch to dark mode" title="Toggle theme">
+          <i class="fas fa-moon"></i>
+        </button>
+        <button type="button" class="cb-icon-btn" data-cb-palette-trigger aria-expanded="false" aria-controls="cbAppearancePopover" aria-label="Change colour palette" title="Appearance">
+          <i class="fas fa-palette"></i>
+        </button>
+        <button type="button" class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars"></i></button>
+      </div>
     </div>
   </header>
 
   <!-- ===== REQUEST BLOOD SECTION ===== -->
   <main class="main-content">
-    <div class="glass-card">
+    <div class="glass-card cb-land" style="max-width: 820px; width:100%; margin:0 auto;">
       <div class="card-header">
-        <h1 class="card-title" style="color:var(--primary-red);">
-          <i class="fas fa-hand-holding-medical me-2"></i> Request Blood Donor
-        </h1>
-        <p class="card-subtitle">Select the required blood group to send an instant WhatsApp request directly to the Admin</p>
-        
+        <h1 class="card-title">Request Blood Donor</h1>
+        <p class="card-subtitle">Select the required blood group to send an instant WhatsApp request directly to an NSS Admin.</p>
+
         <div class="notice-banner">
           <i class="fas fa-shield-alt"></i>
           <div><strong>Donor Privacy Protected:</strong> Individual donor contact lists are kept confidential to prevent misuse. Choose your required blood group below to send an automated request to the Admin who will coordinate matching voluntary donors.</div>
         </div>
       </div>
 
-      <!-- Blood Request Form -->
-      <form id="bloodRequestForm" class="form-grid" style="margin-top:1.5rem;">
+      <form id="bloodRequestForm" class="form-grid">
         <div class="form-group full-width">
-          <label class="form-label" for="reqBloodGroup" style="font-weight:700; font-size:1rem;">
-            Select Required Blood Group <span class="text-primary-red">*</span>
+          <label class="form-label" for="reqBloodGroup">
+            Select Required Blood Group <span class="required">*</span>
           </label>
           <select id="reqBloodGroup" class="form-select" required>
             <option value="">-- Choose Required Blood Group --</option>
@@ -85,11 +91,8 @@
         </div>
       </form>
 
-      <!-- Live WhatsApp Action Container -->
       <div id="whatsappActionBox" class="whatsapp-box">
-        <h3>
-          <i class="fab fa-whatsapp me-2"></i> Send Blood Request to Admin via WhatsApp
-        </h3>
+        <h3><i class="fab fa-whatsapp"></i> Send Blood Request to Admin via WhatsApp</h3>
         <p id="requestPreviewText">
           Please select a blood group above to enable the WhatsApp request buttons.
         </p>
@@ -113,13 +116,12 @@
       <img src="/images/pondilogo.png" alt="PU Logo" class="footer-logo-img">
       <img src="/images/40yearslogo.jpg" alt="40 Years Logo" class="footer-logo-img" style="border-radius:4px;">
     </div>
-    <div class="footer-brand"><i class="fas fa-droplet text-primary-red"></i> PU Blood Diary</div>
+    <div class="footer-brand"><i class="fas fa-droplet"></i> PU Blood Diary</div>
     <div class="footer-tagline">An initiative by NSS Pondicherry University</div>
-    <div class="footer-copyright">
-      &copy; NSS Pondicherry University. All Rights Reserved.
-    </div>
+    <div class="footer-copyright">&copy; NSS Pondicherry University. All Rights Reserved.</div>
   </footer>
 
+  <script src="/js/corbel-ui.js?v=3.0.0"></script>
   <script src="/js/main.js?v=1.0.2"></script>
   <script src="/js/search.js?v=1.0.2"></script>
 </body>

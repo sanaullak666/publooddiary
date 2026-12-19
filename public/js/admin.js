@@ -38,6 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('tabBtnDirectory')?.addEventListener('click', () => switchAdminTab('directory'));
   document.getElementById('tabBtnAddDonor')?.addEventListener('click', () => switchAdminTab('addDonor'));
   document.getElementById('tabBtnLogs')?.addEventListener('click', () => switchAdminTab('logs'));
+  document.getElementById('tabBtnAppearance')?.addEventListener('click', () => switchAdminTab('appearance'));
   document.getElementById('btnNavRegisterDonor')?.addEventListener('click', () => switchAdminTab('addDonor'));
   document.getElementById('btnBackToDirTop')?.addEventListener('click', () => switchAdminTab('directory'));
   document.getElementById('btnBackToDirBottom')?.addEventListener('click', () => switchAdminTab('directory'));
@@ -113,21 +114,41 @@ function switchAdminTab(tabName) {
   const dirSection = document.getElementById('tabSectionDirectory');
   const addSection = document.getElementById('tabSectionAddDonor');
   const logSection = document.getElementById('tabSectionLogs');
+  const appSection = document.getElementById('tabSectionAppearance');
 
   const btnDir = document.getElementById('tabBtnDirectory');
   const btnAdd = document.getElementById('tabBtnAddDonor');
   const btnLogs = document.getElementById('tabBtnLogs');
+  const btnApp = document.getElementById('tabBtnAppearance');
 
   if (dirSection) dirSection.style.display = tabName === 'directory' ? 'block' : 'none';
   if (addSection) addSection.style.display = tabName === 'addDonor' ? 'block' : 'none';
   if (logSection) logSection.style.display = tabName === 'logs' ? 'block' : 'none';
+  if (appSection) appSection.style.display = tabName === 'appearance' ? 'block' : 'none';
 
   if (btnDir) btnDir.classList.toggle('active', tabName === 'directory');
   if (btnAdd) btnAdd.classList.toggle('active', tabName === 'addDonor');
   if (btnLogs) btnLogs.classList.toggle('active', tabName === 'logs');
+  if (btnApp) btnApp.classList.toggle('active', tabName === 'appearance');
+
+  document.querySelectorAll('[data-dock-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.dockTab === tabName);
+  });
+
+  const titleEl = document.getElementById('cbPageTitle');
+  if (titleEl) {
+    const titles = {
+      directory: 'Dashboard',
+      addDonor: 'Register Donor',
+      logs: 'Audit Logs',
+      appearance: 'Appearance'
+    };
+    titleEl.textContent = titles[tabName] || 'Dashboard';
+  }
 
   if (tabName === 'directory') {
     if (typeof loadDonors === 'function') loadDonors(1);
+    if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
   } else if (tabName === 'logs') {
     if (typeof loadAuditLogs === 'function') loadAuditLogs(1);
   }
@@ -377,6 +398,10 @@ async function checkAdminSession() {
       if (nameEl) {
         const displayName = (data.admin && data.admin.name && data.admin.name !== 'NSS Administrator') ? data.admin.name : 'Admin';
         nameEl.textContent = displayName;
+        const avatarEl = document.getElementById('cbAdminInitials');
+        if (avatarEl) {
+          avatarEl.textContent = displayName.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'AD';
+        }
       }
     }
   } catch (err) {
@@ -598,7 +623,7 @@ function renderPagination(page, totalPages, totalCount) {
 
   for (let i = startP; i <= endP; i++) {
     const isCurrent = i === curPage;
-    const btnStyle = isCurrent ? 'background:var(--primary-red); color:white; border-color:var(--primary-red);' : '';
+    const btnStyle = isCurrent ? 'background:var(--cb-pill); color:var(--cb-on-pill); box-shadow:none;' : '';
     const btnClass = isCurrent ? 'btn btn-sm' : 'btn btn-sm btn-outline-red';
     pageButtonsHtml += `<button type="button" data-page="${i}" onclick="window.loadDonors(${i})" class="${btnClass}" style="${btnStyle}">${i}</button>`;
   }
@@ -895,6 +920,7 @@ function openAddDonorModal() {
               close();
               toggleAddDonorForm(false);
               loadDonors(1);
+              if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
             } else {
               showToast(data.message || 'Failed to add new donor.', 'error');
             }
@@ -993,6 +1019,7 @@ async function handleInlineAddDonorSubmit(e) {
       showToast('New donor added successfully!', 'success');
       toggleAddDonorForm(false);
       loadDonors(1);
+      if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
     } else {
       showToast(data.message || 'Failed to add new donor.', 'error');
     }
@@ -1102,6 +1129,7 @@ async function editDonorRecord(id) {
               showToast('Donor record updated successfully!', 'success');
               close();
               loadDonors(currentPage);
+              if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
             } else {
               showToast(updateData.message || 'Failed to update donor record.', 'error');
             }
@@ -1141,6 +1169,7 @@ function confirmDeleteDonor(id, name) {
               showToast('Donor record deleted successfully.', 'success');
               close();
               loadDonors(currentPage);
+              if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
             } else {
               showToast(data.message || 'Failed to delete record.', 'error');
             }

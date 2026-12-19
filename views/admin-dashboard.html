@@ -1,373 +1,576 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light" data-palette="mono">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14213D">
+  <meta name="theme-color" content="#efefed">
   <title>Admin Dashboard · PU Blood Diary</title>
+  <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=2.0.0">
+  <link rel="stylesheet" href="/css/style.css?v=3.0.0">
 </head>
-<body>
+<body class="page-admin">
 
-  <!-- ===== ADMIN NAVBAR ===== -->
-  <header class="site-header admin-navbar">
-    <div class="header-container">
-      <a href="/admin/dashboard" class="brand-wrapper">
-        <div class="brand-logos">
-          <img src="/images/nsslogo.jpg" alt="NSS" class="header-logo-nss">
-          <img src="/images/pondilogo.png" alt="Pondicherry University" class="header-logo-pu" style="background:white; padding:2px; border-radius:4px;">
-          <img src="/images/40yearslogo.jpg" alt="40 Years" class="header-logo-40">
-        </div>
-        <div class="brand-text ms-2">
-          <h1>PU Blood Diary <span class="badge-soft-red" style="font-size:0.75rem; background:rgba(255,255,255,0.2); color:white;">Admin Portal</span></h1>
-          <span class="brand-tagline">An initiative by NSS Pondicherry University</span>
-        </div>
+  <div class="cb-app">
+    <!-- ===== FLOATING CORBEL DOCK ===== -->
+    <aside class="cb-dock" aria-label="Dashboard navigation">
+      <a href="/admin/dashboard" class="cb-dock-logo" title="PU Blood Diary">
+        <img src="/images/nsslogo.jpg" alt="NSS">
       </a>
 
-      <div class="admin-header-actions">
-        <span class="admin-user"><i class="fas fa-user-circle me-1"></i> <strong id="adminNameDisplay">Admin</strong></span>
-        <button id="adminLogoutBtn" class="btn btn-sm btn-outline-red btn-logout">
-          <i class="fas fa-sign-out-alt me-1"></i> Logout
+      <div class="cb-dock-group">
+        <button type="button" class="cb-dock-btn active" data-dock-tab="directory" onclick="switchAdminTab('directory')" aria-label="Directory &amp; Overview">
+          <i class="fas fa-th-large"></i>
+          <span class="cb-tipr">Directory &amp; Overview</span>
+        </button>
+        <button type="button" class="cb-dock-btn" data-dock-tab="addDonor" onclick="switchAdminTab('addDonor')" aria-label="Register New Donor">
+          <i class="fas fa-user-plus"></i>
+          <span class="cb-tipr">Register Donor</span>
+        </button>
+        <button type="button" class="cb-dock-btn" data-dock-tab="logs" onclick="switchAdminTab('logs')" aria-label="Audit Logs">
+          <i class="fas fa-history"></i>
+          <span class="cb-tipr">Audit Logs</span>
+        </button>
+        <button type="button" class="cb-dock-btn" data-dock-tab="appearance" onclick="switchAdminTab('appearance')" aria-label="Appearance">
+          <i class="fas fa-sliders-h"></i>
+          <span class="cb-tipr">Appearance</span>
         </button>
       </div>
-    </div>
-  </header>
 
-  <!-- ===== ADMIN MAIN DASHBOARD ===== -->
-  <main class="main-content">
-    
-    <!-- Admin Navigation Tabs -->
-    <div class="admin-tab-bar">
-      <button id="tabBtnDirectory" onclick="switchAdminTab('directory')" class="admin-tab-btn active">
-        <i class="fas fa-users me-1"></i> Donor Directory & Reports
-      </button>
-      <button id="tabBtnAddDonor" onclick="switchAdminTab('addDonor')" class="admin-tab-btn">
-        <i class="fas fa-user-plus me-1"></i> Register New Donor
-      </button>
-      <button id="tabBtnLogs" onclick="switchAdminTab('logs')" class="admin-tab-btn">
-        <i class="fas fa-history me-1"></i> Audit Logs
-      </button>
-    </div>
+      <div class="cb-dock-spacer"></div>
+      <div class="cb-dock-sep"></div>
 
-    <!-- TAB 1: DONOR DIRECTORY & EXPORTS -->
-    <section id="tabSectionDirectory" style="display:block;">
-      
-      <!-- Filter & Actions Card -->
-      <div class="glass-card admin-card">
-        <div class="panel-head">
-          <h3><i class="fas fa-database text-primary-red me-2"></i> Donor Record Management</h3>
-          
-          <!-- Action & Export Buttons -->
-          <div class="action-bar">
-            <button type="button" id="btnNavRegisterDonor" onclick="switchAdminTab('addDonor')" class="btn btn-sm btn-soft-red"><i class="fas fa-user-plus me-1"></i> Register New Donor</button>
-            <button type="button" id="btnExportCsv" onclick="triggerExport('csv')" class="btn btn-sm btn-outline-red"><i class="fas fa-file-csv me-1"></i> Export CSV</button>
-            <button type="button" id="btnExportExcel" onclick="triggerExport('excel')" class="btn btn-sm btn-outline-red"><i class="fas fa-file-excel me-1"></i> Export Excel</button>
-            <button type="button" id="btnPrintReport" onclick="triggerExport('print')" class="btn btn-sm btn-secondary"><i class="fas fa-print me-1"></i> Print Report</button>
+      <div class="cb-dock-group">
+        <button type="button" class="cb-dock-btn" data-cb-theme-toggle aria-label="Toggle theme">
+          <i class="fas fa-moon"></i>
+          <span class="cb-tipr">Toggle Theme</span>
+        </button>
+        <button type="button" class="cb-dock-btn" data-cb-palette-trigger aria-expanded="false" aria-controls="cbAppearancePopover" aria-label="Colour palette">
+          <i class="fas fa-palette"></i>
+          <span class="cb-tipr">Palette</span>
+        </button>
+        <a href="/" class="cb-dock-btn" aria-label="Public Site">
+          <i class="fas fa-external-link-alt"></i>
+          <span class="cb-tipr">Public Site</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- ===== WORKSPACE ===== -->
+    <div class="cb-workspace">
+
+      <!-- Top Bar -->
+      <header class="cb-topbar cb-land">
+        <div class="cb-title-block">
+          <h1 id="cbPageTitle">Dashboard</h1>
+          <span class="cb-title-sub">PU Blood Diary · NSS Pondicherry University Admin Portal</span>
+        </div>
+
+        <div class="cb-topbar-right">
+          <span class="cb-user-chip">
+            <span class="cb-av" id="cbAdminInitials">AD</span>
+            <strong id="adminNameDisplay">Admin</strong>
+          </span>
+          <button type="button" id="btnNavRegisterDonor" onclick="switchAdminTab('addDonor')" class="btn btn-sm btn-soft-red">
+            <i class="fas fa-plus"></i> Add Donor
+          </button>
+          <button id="adminLogoutBtn" class="btn btn-sm btn-outline-red btn-logout">
+            <i class="fas fa-sign-out-alt"></i> Logout
+          </button>
+        </div>
+      </header>
+
+      <!-- Segmented Pill Tab Bar -->
+      <nav class="admin-tab-bar cb-land cb-land-d1" aria-label="Admin sections">
+        <button id="tabBtnDirectory" onclick="switchAdminTab('directory')" class="admin-tab-btn active">
+          <i class="fas fa-users"></i> Directory &amp; Overview
+        </button>
+        <button id="tabBtnAddDonor" onclick="switchAdminTab('addDonor')" class="admin-tab-btn">
+          <i class="fas fa-user-plus"></i> Register Donor
+        </button>
+        <button id="tabBtnLogs" onclick="switchAdminTab('logs')" class="admin-tab-btn">
+          <i class="fas fa-history"></i> Audit Logs
+        </button>
+        <button id="tabBtnAppearance" onclick="switchAdminTab('appearance')" class="admin-tab-btn">
+          <i class="fas fa-palette"></i> Appearance
+        </button>
+      </nav>
+
+      <!-- ============================================================
+           TAB 1: OVERVIEW + DONOR DIRECTORY & EXPORTS
+           ============================================================ -->
+      <section id="tabSectionDirectory" style="display:block;">
+
+        <!-- Live Corbel Analytics Overview -->
+        <div id="cbAdminOverview" style="display:flex; flex-direction:column; gap:14px; margin-bottom:18px;">
+
+          <!-- 4 Solid KPI Tiles -->
+          <div class="cb-kpi-grid cb-land cb-land-d1">
+            <article class="cb-tile cb-sky cb-kpi">
+              <p class="cb-kpi-label"><i class="fas fa-users"></i> Total Donors</p>
+              <div class="cb-kpi-mid">
+                <div>
+                  <p class="cb-kpi-val" id="kpiTotalDonors">—</p>
+                  <p class="cb-kpi-meta">Registered on campus</p>
+                </div>
+                <div class="cb-mini-bars" aria-hidden="true">
+                  <span style="height:48%"></span>
+                  <span style="height:72%"></span>
+                  <span style="height:100%"></span>
+                </div>
+              </div>
+              <button type="button" class="cb-kpi-foot" onclick="document.getElementById('adminSearchInput')?.focus()">Jump to directory →</button>
+            </article>
+
+            <article class="cb-tile cb-mint cb-kpi">
+              <p class="cb-kpi-label"><i class="fas fa-check-circle"></i> Eligible Now</p>
+              <div class="cb-kpi-mid">
+                <div>
+                  <p class="cb-kpi-val" id="kpiEligibleDonors">—</p>
+                  <p class="cb-kpi-meta">Past 90-day window</p>
+                </div>
+                <div class="cb-mini-ring" aria-hidden="true">
+                  <svg viewBox="0 0 44 44">
+                    <circle cx="22" cy="22" r="17" fill="none" stroke="rgba(20,32,42,.12)" stroke-width="5"></circle>
+                    <circle id="kpiEligRingArc" cx="22" cy="22" r="17" fill="none" stroke="var(--cb-primary)" stroke-width="5" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="106.8"></circle>
+                  </svg>
+                  <b id="kpiEligRingPct">—</b>
+                </div>
+              </div>
+              <button type="button" class="cb-kpi-foot" onclick="document.getElementById('adminFilterBloodGroup')?.focus()">Filter by group →</button>
+            </article>
+
+            <article class="cb-tile cb-lemon cb-kpi">
+              <p class="cb-kpi-label"><i class="fas fa-clock"></i> Recovery Window</p>
+              <div class="cb-kpi-mid">
+                <div>
+                  <p class="cb-kpi-val" id="kpiWaitingDonors">—</p>
+                  <p class="cb-kpi-meta">Donated within 90 days</p>
+                </div>
+                <div class="cb-eq" aria-hidden="true">
+                  <span style="height:40%"></span>
+                  <span style="height:68%"></span>
+                  <span style="height:52%"></span>
+                  <span style="height:84%"></span>
+                  <span style="height:62%"></span>
+                  <span style="height:92%"></span>
+                </div>
+              </div>
+              <button type="button" class="cb-kpi-foot" onclick="switchAdminTab('logs')">Check recent logs →</button>
+            </article>
+
+            <article class="cb-tile cb-coral cb-kpi">
+              <p class="cb-kpi-label"><i class="fas fa-droplet"></i> Active Blood Groups</p>
+              <div class="cb-kpi-mid">
+                <div>
+                  <p class="cb-kpi-val" id="kpiActiveGroups">—</p>
+                  <p class="cb-kpi-meta">Of 10 tracked types</p>
+                </div>
+                <div class="cb-eq" aria-hidden="true">
+                  <span style="height:70%"></span>
+                  <span style="height:44%"></span>
+                  <span style="height:90%"></span>
+                  <span style="height:58%"></span>
+                  <span style="height:80%"></span>
+                </div>
+              </div>
+              <button type="button" class="cb-kpi-foot" onclick="switchAdminTab('addDonor')">Add a donor →</button>
+            </article>
+          </div>
+
+          <!-- Bento Row 1: Readiness Gauge + Blood Group Hatched Bars -->
+          <div class="cb-bento cb-land cb-land-d2">
+            <section class="cb-ocean cb-chart-card" aria-label="Donor readiness score">
+              <div class="cb-chart-head">
+                <h2>Readiness Score</h2>
+                <span class="cb-chart-sub">90-day eligibility</span>
+              </div>
+              <div class="cb-gauge-wrap">
+                <svg id="cbGaugeSvg" viewBox="0 0 240 136" role="img" aria-label="Donor readiness gauge"></svg>
+                <div class="cb-gauge-center">
+                  <b id="cbGaugeScore">—</b>
+                  <small>ready now</small>
+                </div>
+              </div>
+              <div class="cb-gauge-note">
+                <strong id="cbGaugeHeadline">Loading live metrics…</strong>
+                <p id="cbGaugeDesc">Calculating eligibility across all registered campus donors.</p>
+              </div>
+            </section>
+
+            <section class="cb-pane cb-chart-card" aria-label="Blood group distribution">
+              <div class="cb-chart-head">
+                <h2>Blood Group Distribution</h2>
+                <span class="cb-chart-sub" id="cbBloodBarsSub">Click any bar to inspect</span>
+              </div>
+              <div class="cb-bars-wrap" id="cbBloodBars"></div>
+            </section>
+          </div>
+
+          <!-- Bento Row 2: Top Departments + Eligibility Donut -->
+          <div class="cb-bento-2 cb-land cb-land-d3">
+            <section class="cb-pane cb-chart-card" aria-label="Top departments">
+              <div class="cb-chart-head">
+                <h2>Top Departments</h2>
+                <span class="cb-chart-sub">By registered donors</span>
+              </div>
+              <div class="cb-meter-list" id="cbTopDepts">
+                <p class="cb-faint" style="font-size:13px;">Loading department breakdown…</p>
+              </div>
+            </section>
+
+            <section class="cb-pane cb-chart-card" aria-label="Eligibility split">
+              <div class="cb-chart-head">
+                <h2>Pool Split</h2>
+                <span class="cb-chart-sub">Eligible · Waiting · Rare</span>
+              </div>
+              <div class="cb-donut-layout">
+                <ul class="cb-donut-legend" id="cbDonutLegend"></ul>
+                <div class="cb-donut-svg-wrap">
+                  <svg id="cbDonutSvg" viewBox="0 0 160 160" role="img" aria-label="Eligibility breakdown donut"></svg>
+                  <div class="cb-donut-center">
+                    <b id="cbDonutPct">—</b>
+                    <small id="cbDonutLbl">Eligible</small>
+                  </div>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
 
-        <form id="adminFilterForm">
-          <div class="filter-grid">
-            <!-- Keyword Search -->
-            <div class="form-group filter-search">
-              <label class="form-label" for="adminSearchInput">Global Search Keyword</label>
-              <input type="text" id="adminSearchInput" class="form-control" placeholder="Search Name, Reg No, Email, Phone...">
+        <!-- Filter & Actions Card -->
+        <div class="glass-card admin-card cb-land cb-land-d3">
+          <div class="panel-head">
+            <div>
+              <h3>Donor Record Management</h3>
+              <p>Filter, inspect, edit, or export registered voluntary blood donors.</p>
             </div>
 
-            <!-- Blood Group -->
-            <div class="form-group">
-              <label class="form-label" for="adminFilterBloodGroup">Blood Group</label>
-              <select id="adminFilterBloodGroup" class="form-select">
-                <option value="">All Blood Groups</option>
-                <option value="A+">A+</option>
-                <option value="A-">A-</option>
-                <option value="B+">B+</option>
-                <option value="B-">B-</option>
-                <option value="AB+">AB+</option>
-                <option value="AB-">AB-</option>
-                <option value="O+">O+</option>
-                <option value="O-">O-</option>
-                <option value="Bombay Blood Group (hh)">Bombay Blood Group (hh)</option>
-                <option value="Rh-null (Rare)">Rh-null (Rare)</option>
-              </select>
-            </div>
-
-            <!-- Department -->
-            <div class="form-group">
-              <label class="form-label" for="adminFilterDept">Department</label>
-              <select id="adminFilterDept" class="form-select">
-                <option value="">All Departments</option>
-              </select>
-            </div>
-
-            <!-- State / UT -->
-            <div class="form-group">
-              <label class="form-label" for="adminFilterState">State / UT</label>
-              <select id="adminFilterState" class="form-select">
-                <option value="">All States / UTs</option>
-              </select>
-            </div>
-
-            <!-- Language -->
-            <div class="form-group">
-              <label class="form-label" for="adminFilterLanguage">Language Known</label>
-              <input type="text" id="adminFilterLanguage" class="form-control" placeholder="e.g. Tamil, Hindi">
-            </div>
-
-            <!-- Health Problem Filter -->
-            <div class="form-group">
-              <label class="form-label" for="adminFilterHealth">Health Problem</label>
-              <select id="adminFilterHealth" class="form-select">
-                <option value="">All</option>
-                <option value="1">Yes</option>
-                <option value="0">No</option>
-              </select>
-            </div>
-
-            <!-- Medicine Filter -->
-            <div class="form-group">
-              <label class="form-label" for="adminFilterMedicine">Regular Medicine</label>
-              <select id="adminFilterMedicine" class="form-select">
-                <option value="">All</option>
-                <option value="1">Yes</option>
-                <option value="0">No</option>
-              </select>
-            </div>
-
-            <!-- Alcohol / Substance Filter -->
-            <div class="form-group">
-              <label class="form-label" for="adminFilterSubstance">Alcohol / Substance</label>
-              <select id="adminFilterSubstance" class="form-select">
-                <option value="">All</option>
-                <option value="1">Yes</option>
-                <option value="0">No</option>
-              </select>
-            </div>
-
-            <!-- Date Donated Start -->
-            <div class="form-group">
-              <label class="form-label" for="adminFilterDateStart">Donated From</label>
-              <input type="date" id="adminFilterDateStart" class="form-control">
-            </div>
-
-            <!-- Date Donated End -->
-            <div class="form-group">
-              <label class="form-label" for="adminFilterDateEnd">Donated To</label>
-              <input type="date" id="adminFilterDateEnd" class="form-control">
-            </div>
-
-            <div class="filter-actions">
-              <button type="reset" class="btn btn-secondary"><i class="fas fa-undo me-1"></i> Reset Filters</button>
-              <button type="submit" class="btn btn-soft-red"><i class="fas fa-search me-1"></i> Apply Filters</button>
+            <div class="action-bar">
+              <button type="button" id="btnExportCsv" onclick="triggerExport('csv')" class="btn btn-sm btn-outline-red"><i class="fas fa-file-csv"></i> CSV</button>
+              <button type="button" id="btnExportExcel" onclick="triggerExport('excel')" class="btn btn-sm btn-outline-red"><i class="fas fa-file-excel"></i> Excel</button>
+              <button type="button" id="btnPrintReport" onclick="triggerExport('print')" class="btn btn-sm btn-secondary"><i class="fas fa-print"></i> Print</button>
             </div>
           </div>
-        </form>
-      </div>
 
-      <!-- Donor Management Table -->
-      <p class="table-hint"><i class="fas fa-arrows-left-right"></i> Swipe the table sideways to see all columns.</p>
-      <div class="table-responsive">
-        <table class="data-table data-table-donors">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Group</th>
-              <th>Register No</th>
-              <th>Department</th>
-              <th>Contact</th>
-              <th>Eligibility Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="donorsTableBody">
-            <!-- Dynamically rendered -->
-          </tbody>
-        </table>
-      </div>
+          <form id="adminFilterForm">
+            <div class="filter-grid">
+              <div class="form-group filter-search">
+                <label class="form-label" for="adminSearchInput">Global Search Keyword</label>
+                <input type="text" id="adminSearchInput" class="form-control" placeholder="Search Name, Reg No, Email, Phone...">
+              </div>
 
-      <!-- Pagination Container -->
-      <div id="adminPagination" class="pagination-wrapper"></div>
-    </section>
+              <div class="form-group">
+                <label class="form-label" for="adminFilterBloodGroup">Blood Group</label>
+                <select id="adminFilterBloodGroup" class="form-select">
+                  <option value="">All Blood Groups</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                  <option value="Bombay Blood Group (hh)">Bombay Blood Group (hh)</option>
+                  <option value="Rh-null (Rare)">Rh-null (Rare)</option>
+                </select>
+              </div>
 
-    <!-- TAB 2: REGISTER NEW DONOR FORM -->
-    <section id="tabSectionAddDonor" style="display:none;">
-      <div class="glass-card admin-card accent-red">
-        <div class="panel-head">
-          <div>
-            <h2 style="color:var(--primary-red);"><i class="fas fa-user-plus me-2"></i> Register New Blood Donor</h2>
-            <p>Add a new student/staff donor record directly to the database.</p>
-          </div>
-          <button type="button" id="btnBackToDirTop" class="btn btn-secondary btn-back-directory" onclick="switchAdminTab('directory')"><i class="fas fa-arrow-left me-1"></i> Back to Directory</button>
-        </div>
+              <div class="form-group">
+                <label class="form-label" for="adminFilterDept">Department</label>
+                <select id="adminFilterDept" class="form-select">
+                  <option value="">All Departments</option>
+                </select>
+              </div>
 
-        <form id="adminTabAddDonorForm">
-          <div class="form-grid">
-            <div class="form-group">
-              <label class="form-label" for="tabAddName">Full Name <span class="required">*</span></label>
-              <input type="text" id="tabAddName" class="form-control" placeholder="Enter your Name" required>
-            </div>
+              <div class="form-group">
+                <label class="form-label" for="adminFilterState">State / UT</label>
+                <select id="adminFilterState" class="form-select">
+                  <option value="">All States / UTs</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label class="form-label" for="tabAddBloodGroup">Blood Group <span class="required">*</span></label>
-              <select id="tabAddBloodGroup" class="form-select" required>
-                <option value="">-- Select Blood Group --</option>
-                <option value="A+">A+</option>
-                <option value="A-">A-</option>
-                <option value="B+">B+</option>
-                <option value="B-">B-</option>
-                <option value="AB+">AB+</option>
-                <option value="AB-">AB-</option>
-                <option value="O+">O+</option>
-                <option value="O-">O-</option>
-                <option value="Bombay Blood Group (hh)">Bombay Blood Group (hh)</option>
-                <option value="Rh-null (Rare)">Rh-null (Rare)</option>
-              </select>
-            </div>
+              <div class="form-group">
+                <label class="form-label" for="adminFilterLanguage">Language Known</label>
+                <input type="text" id="adminFilterLanguage" class="form-control" placeholder="e.g. Tamil, Hindi">
+              </div>
 
-            <div class="form-group">
-              <label class="form-label" for="tabAddRegNo">University Register Number <span class="required">*</span></label>
-              <input type="text" id="tabAddRegNo" class="form-control" placeholder="e.g. 25MCA00PY0085" required>
-            </div>
+              <div class="form-group">
+                <label class="form-label" for="adminFilterHealth">Health Problem</label>
+                <select id="adminFilterHealth" class="form-select">
+                  <option value="">All</option>
+                  <option value="1">Yes</option>
+                  <option value="0">No</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label class="form-label" for="tabAddDept">Department / Programme <span class="required">*</span></label>
-              <select id="tabAddDept" class="form-select" required>
-                <option value="">Loading departments...</option>
-              </select>
-            </div>
+              <div class="form-group">
+                <label class="form-label" for="adminFilterMedicine">Regular Medicine</label>
+                <select id="adminFilterMedicine" class="form-select">
+                  <option value="">All</option>
+                  <option value="1">Yes</option>
+                  <option value="0">No</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label class="form-label" for="tabAddPhone">Contact Number <span class="required">*</span></label>
-              <input type="tel" id="tabAddPhone" class="form-control" placeholder="10-digit Indian Mobile" required>
-            </div>
+              <div class="form-group">
+                <label class="form-label" for="adminFilterSubstance">Alcohol / Substance</label>
+                <select id="adminFilterSubstance" class="form-select">
+                  <option value="">All</option>
+                  <option value="1">Yes</option>
+                  <option value="0">No</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label class="form-label" for="tabAddAltPhone">Alternative Contact Number</label>
-              <input type="tel" id="tabAddAltPhone" class="form-control" placeholder="Optional 10-digit Mobile">
-            </div>
+              <div class="form-group">
+                <label class="form-label" for="adminFilterDateStart">Donated From</label>
+                <input type="date" id="adminFilterDateStart" class="form-control">
+              </div>
 
-            <div class="form-group">
-              <label class="form-label" for="tabAddEmail">Email Address <span class="required">*</span></label>
-              <input type="email" id="tabAddEmail" class="form-control" placeholder="e.g. name@pondiuni.edu.in" required>
-            </div>
+              <div class="form-group">
+                <label class="form-label" for="adminFilterDateEnd">Donated To</label>
+                <input type="date" id="adminFilterDateEnd" class="form-control">
+              </div>
 
-            <div class="form-group">
-              <label class="form-label" for="tabAddState">State / Union Territory <span class="required">*</span></label>
-              <select id="tabAddState" class="form-select" required>
-                <option value="">Loading states...</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="tabAddDonatedDate">Last Donated Date</label>
-              <input type="date" id="tabAddDonatedDate" class="form-control">
-            </div>
-
-            <div class="form-group full-width">
-              <label class="form-label">Languages Known <span class="required">*</span></label>
-              <div id="tabAddLanguagesContainer" class="language-selector">
-                <!-- Dynamically populated -->
+              <div class="filter-actions">
+                <button type="reset" class="btn btn-secondary"><i class="fas fa-undo"></i> Reset</button>
+                <button type="submit" class="btn btn-soft-red"><i class="fas fa-search"></i> Apply Filters</button>
               </div>
             </div>
-
-            <div class="form-group full-width">
-              <label class="form-label">Regular Health Problem?</label>
-              <select id="tabAddHasHealth" class="form-select" onchange="document.getElementById('tabHealthDetailsBox').style.display = this.value === '1' ? 'block' : 'none'">
-                <option value="0">No</option>
-                <option value="1">Yes</option>
-              </select>
-              <div id="tabHealthDetailsBox" style="display:none; margin-top:6px;">
-                <input type="text" id="tabAddHealthDetails" class="form-control" placeholder="Specify health problem details...">
-              </div>
-            </div>
-
-            <div class="form-group full-width">
-              <label class="form-label">Taking Regular Medicine?</label>
-              <select id="tabAddHasMedicine" class="form-select" onchange="document.getElementById('tabMedicineDetailsBox').style.display = this.value === '1' ? 'block' : 'none'">
-                <option value="0">No</option>
-                <option value="1">Yes</option>
-              </select>
-              <div id="tabMedicineDetailsBox" style="display:none; margin-top:6px;">
-                <input type="text" id="tabAddMedicineDetails" class="form-control" placeholder="Specify medicine details...">
-              </div>
-            </div>
-
-            <div class="form-group full-width">
-              <label class="form-label">Consumes Alcohol / Substances?</label>
-              <select id="tabAddSubstance" class="form-select">
-                <option value="0">No</option>
-                <option value="1">Yes</option>
-              </select>
-            </div>
-
-            <div class="form-group full-width form-actions">
-              <button type="button" id="btnBackToDirBottom" class="btn btn-secondary btn-back-directory" onclick="switchAdminTab('directory')"><i class="fas fa-arrow-left me-1"></i> Cancel & Back to Directory</button>
-              <button type="submit" class="btn btn-soft-red"><i class="fas fa-check-circle me-1"></i> Save & Add Donor Record</button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </section>
-
-    <!-- TAB 3: AUDIT LOGS HISTORY -->
-    <section id="tabSectionLogs" style="display:none;">
-      <div class="glass-card admin-card accent-navy">
-        <div class="panel-head">
-          <div>
-            <h2 style="color:var(--navy);"><i class="fas fa-history me-2"></i> System Audit & Activity Logs</h2>
-            <p>Audit trail of all administrative actions, data exports, donor modifications, and security events.</p>
-          </div>
-          <button type="button" onclick="switchAdminTab('directory')" class="btn btn-secondary btn-back-directory"><i class="fas fa-arrow-left me-1"></i> Back to Directory</button>
+          </form>
         </div>
 
-        <!-- Audit Logs Search & Filter -->
-        <div class="form-group" style="margin-bottom:1.5rem;">
-          <div class="search-row">
-            <input type="text" id="logSearchInput" class="form-control" placeholder="Filter audit logs by admin username, action type, or details..." oninput="loadAuditLogs(1)">
-            <button type="button" class="btn btn-navy" onclick="loadAuditLogs(1)"><i class="fas fa-search"></i> Search Logs</button>
-          </div>
-        </div>
-
+        <!-- Donor Management Table -->
         <p class="table-hint"><i class="fas fa-arrows-left-right"></i> Swipe the table sideways to see all columns.</p>
-        <div class="table-responsive">
-          <table class="data-table">
+        <div class="table-responsive cb-land cb-land-d4">
+          <table class="data-table data-table-donors">
             <thead>
               <tr>
-                <th>Timestamp</th>
-                <th>Admin Username</th>
-                <th>Action Type</th>
-                <th>Activity Details</th>
-                <th>IP Address</th>
+                <th>Name</th>
+                <th>Group</th>
+                <th>Register No</th>
+                <th>Department</th>
+                <th>Contact</th>
+                <th>Eligibility Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
-            <tbody id="auditLogsTableBody">
-              <!-- Dynamically rendered logs -->
+            <tbody id="donorsTableBody">
+              <!-- Dynamically rendered -->
             </tbody>
           </table>
         </div>
 
-        <div id="logsPagination" class="pagination-wrapper" style="margin-top:1.5rem;"></div>
-      </div>
-    </section>
+        <div id="adminPagination" class="pagination-wrapper"></div>
+      </section>
 
-  </main>
+      <!-- ============================================================
+           TAB 2: REGISTER NEW DONOR FORM
+           ============================================================ -->
+      <section id="tabSectionAddDonor" style="display:none;">
+        <div class="glass-card admin-card cb-land">
+          <div class="panel-head">
+            <div>
+              <h2>Register New Blood Donor</h2>
+              <p>Add a new student or staff donor record directly to the database.</p>
+            </div>
+            <button type="button" id="btnBackToDirTop" class="btn btn-sm btn-secondary btn-back-directory" onclick="switchAdminTab('directory')">
+              <i class="fas fa-arrow-left"></i> Back to Directory
+            </button>
+          </div>
 
-  <!-- ===== FOOTER ===== -->
-  <footer class="site-footer">
-    <div class="footer-logos">
-      <img src="/images/nsslogo.jpg" alt="NSS Logo" class="footer-logo-img" style="border-radius:50%;">
-      <img src="/images/pondilogo.png" alt="PU Logo" class="footer-logo-img">
-      <img src="/images/40yearslogo.jpg" alt="40 Years Logo" class="footer-logo-img" style="border-radius:4px;">
+          <form id="adminTabAddDonorForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="tabAddName">Full Name <span class="required">*</span></label>
+                <input type="text" id="tabAddName" class="form-control" placeholder="Enter your Name" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddBloodGroup">Blood Group <span class="required">*</span></label>
+                <select id="tabAddBloodGroup" class="form-select" required>
+                  <option value="">-- Select Blood Group --</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                  <option value="Bombay Blood Group (hh)">Bombay Blood Group (hh)</option>
+                  <option value="Rh-null (Rare)">Rh-null (Rare)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddRegNo">University Register Number <span class="required">*</span></label>
+                <input type="text" id="tabAddRegNo" class="form-control" placeholder="e.g. 25MCA00PY0085" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddDept">Department / Programme <span class="required">*</span></label>
+                <select id="tabAddDept" class="form-select" required>
+                  <option value="">Loading departments...</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddPhone">Contact Number <span class="required">*</span></label>
+                <input type="tel" id="tabAddPhone" class="form-control" placeholder="10-digit Indian Mobile" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddAltPhone">Alternative Contact Number</label>
+                <input type="tel" id="tabAddAltPhone" class="form-control" placeholder="Optional 10-digit Mobile">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddEmail">Email Address <span class="required">*</span></label>
+                <input type="email" id="tabAddEmail" class="form-control" placeholder="e.g. name@pondiuni.edu.in" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddState">State / Union Territory <span class="required">*</span></label>
+                <select id="tabAddState" class="form-select" required>
+                  <option value="">Loading states...</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddDonatedDate">Last Donated Date</label>
+                <input type="date" id="tabAddDonatedDate" class="form-control">
+              </div>
+
+              <div class="form-group full-width">
+                <label class="form-label">Languages Known <span class="required">*</span></label>
+                <div id="tabAddLanguagesContainer" class="language-selector"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddHasHealth">Regular Health Problem?</label>
+                <select id="tabAddHasHealth" class="form-select" onchange="document.getElementById('tabHealthDetailsBox').style.display = this.value === '1' ? 'block' : 'none'">
+                  <option value="0">No</option>
+                  <option value="1">Yes</option>
+                </select>
+                <div id="tabHealthDetailsBox" style="display:none; margin-top:6px;">
+                  <input type="text" id="tabAddHealthDetails" class="form-control" placeholder="Specify health problem details...">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddHasMedicine">Taking Regular Medicine?</label>
+                <select id="tabAddHasMedicine" class="form-select" onchange="document.getElementById('tabMedicineDetailsBox').style.display = this.value === '1' ? 'block' : 'none'">
+                  <option value="0">No</option>
+                  <option value="1">Yes</option>
+                </select>
+                <div id="tabMedicineDetailsBox" style="display:none; margin-top:6px;">
+                  <input type="text" id="tabAddMedicineDetails" class="form-control" placeholder="Specify medicine details...">
+                </div>
+              </div>
+
+              <div class="form-group full-width">
+                <label class="form-label" for="tabAddSubstance">Consumes Alcohol / Substances?</label>
+                <select id="tabAddSubstance" class="form-select">
+                  <option value="0">No</option>
+                  <option value="1">Yes</option>
+                </select>
+              </div>
+
+              <div class="form-group full-width form-actions">
+                <button type="button" id="btnBackToDirBottom" class="btn btn-secondary btn-back-directory" onclick="switchAdminTab('directory')">
+                  Cancel
+                </button>
+                <button type="submit" class="btn btn-soft-red">
+                  <i class="fas fa-check-circle"></i> Save &amp; Add Donor Record
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 3: AUDIT LOGS HISTORY
+           ============================================================ -->
+      <section id="tabSectionLogs" style="display:none;">
+        <div class="glass-card admin-card cb-land">
+          <div class="panel-head">
+            <div>
+              <h2>System Audit &amp; Activity Logs</h2>
+              <p>Trail of all administrative actions, exports, modifications, and security events.</p>
+            </div>
+            <button type="button" onclick="switchAdminTab('directory')" class="btn btn-sm btn-secondary btn-back-directory">
+              <i class="fas fa-arrow-left"></i> Back to Directory
+            </button>
+          </div>
+
+          <div class="form-group" style="margin-bottom:1.25rem;">
+            <div class="search-row">
+              <input type="text" id="logSearchInput" class="form-control" placeholder="Filter audit logs by admin username, action type, or details..." oninput="loadAuditLogs(1)">
+              <button type="button" class="btn btn-navy" onclick="loadAuditLogs(1)"><i class="fas fa-search"></i> Search</button>
+            </div>
+          </div>
+
+          <p class="table-hint"><i class="fas fa-arrows-left-right"></i> Swipe the table sideways to see all columns.</p>
+          <div class="table-responsive" style="margin-top:0;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Admin Username</th>
+                  <th>Action Type</th>
+                  <th>Activity Details</th>
+                  <th>IP Address</th>
+                </tr>
+              </thead>
+              <tbody id="auditLogsTableBody"></tbody>
+            </table>
+          </div>
+
+          <div id="logsPagination" class="pagination-wrapper"></div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 4: APPEARANCE (Corbel Theme & Palette Picker)
+           ============================================================ -->
+      <section id="tabSectionAppearance" style="display:none;">
+        <div class="glass-card admin-card cb-land" style="display:grid; gap:22px;">
+          <div class="panel-head" style="margin-bottom:0;">
+            <div>
+              <h2>Appearance</h2>
+              <p>Saved automatically on this device and shared across every page.</p>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; padding-top:16px; border-top:1px solid var(--cb-line);">
+            <div>
+              <strong style="display:block; font-size:14.5px;">Theme</strong>
+              <span class="cb-faint" style="font-size:13px;">Dark mode reduces glare during evening shifts.</span>
+            </div>
+            <div class="cb-theme-seg" style="min-width:210px;" role="group" aria-label="Theme">
+              <button type="button" data-cb-set-theme="light" aria-pressed="true"><i class="fas fa-sun"></i> Light</button>
+              <button type="button" data-cb-set-theme="dark" aria-pressed="false"><i class="fas fa-moon"></i> Dark</button>
+            </div>
+          </div>
+
+          <div style="display:grid; gap:12px; padding-top:16px; border-top:1px solid var(--cb-line);">
+            <div>
+              <strong style="display:block; font-size:14.5px;">Colour Palette</strong>
+              <span class="cb-faint" style="font-size:13px;">Mono (black &amp; white) is active by default. Eligibility status colours remain clear in every palette.</span>
+            </div>
+            <div class="cb-palette-grid cb-palette-grid-4" data-cb-inline-palettes role="radiogroup" aria-label="Colour palette"></div>
+          </div>
+        </div>
+      </section>
+
     </div>
-    <div class="footer-brand"><i class="fas fa-droplet text-primary-red"></i> PU Blood Diary — Admin Dashboard</div>
-    <div class="footer-tagline">An initiative by NSS Pondicherry University</div>
-    <div class="footer-copyright">
-      &copy; NSS Pondicherry University. All Rights Reserved.
-    </div>
-  </footer>
+  </div>
 
+  <script src="/js/corbel-ui.js?v=3.0.0"></script>
   <script src="/js/main.js?v=2.0.0"></script>
-  <script src="/js/admin.js?v=2.0.1"></script>
+  <script src="/js/admin.js?v=2.0.2"></script>
 </body>
 </html>

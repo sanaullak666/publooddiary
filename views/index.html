@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light" data-palette="mono">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14213D">
+  <meta name="theme-color" content="#efefed">
   <title>PU Blood Diary · NSS Pondicherry University</title>
+  <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=2.0.0">
+  <link rel="stylesheet" href="/css/style.css?v=3.0.0">
 </head>
 <body>
 
-  <!-- ===== NAVBAR ===== -->
+  <!-- ===== FLOATING PILL NAVBAR ===== -->
   <header class="site-header">
     <div class="header-container">
       <a href="/" class="brand-wrapper">
@@ -19,13 +20,11 @@
           <img src="/images/pondilogo.png" alt="Pondicherry University" class="header-logo-pu">
           <img src="/images/40yearslogo.jpg" alt="40 Years" class="header-logo-40">
         </div>
-        <div class="brand-text ms-2">
+        <div class="brand-text">
           <h1>PU Blood Diary</h1>
           <span class="brand-tagline">An initiative by NSS Pondicherry University</span>
         </div>
       </a>
-
-      <button class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars"></i></button>
 
       <ul class="nav-links">
         <li><a href="/" class="nav-link active"><i class="fas fa-home"></i> Home</a></li>
@@ -33,22 +32,32 @@
         <li><a href="/update-donation" class="nav-link"><i class="fas fa-calendar-alt"></i> Update</a></li>
         <li><a href="/search" class="nav-link"><i class="fas fa-hand-holding-medical"></i> Request Blood</a></li>
       </ul>
+
+      <div class="header-controls">
+        <button type="button" class="cb-icon-btn" data-cb-theme-toggle aria-label="Switch to dark mode" title="Toggle theme">
+          <i class="fas fa-moon"></i>
+        </button>
+        <button type="button" class="cb-icon-btn" data-cb-palette-trigger aria-expanded="false" aria-controls="cbAppearancePopover" aria-label="Change colour palette" title="Appearance">
+          <i class="fas fa-palette"></i>
+        </button>
+        <button type="button" class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars"></i></button>
+      </div>
     </div>
   </header>
 
   <!-- ===== HERO SECTION ===== -->
   <main class="main-content">
     <section class="hero-section">
-      <div class="hero-copy">
+      <div class="hero-copy cb-land">
         <div class="hero-badge">
-          <i class="fas fa-university"></i> <span>Pondicherry University</span>
+          <i class="fas fa-university"></i> <span>Pondicherry University · NSS</span>
         </div>
 
         <h1 class="hero-title">PU Blood Diary</h1>
-        <p class="hero-subtitle">An initiative by NSS Pondicherry University</p>
+        <p class="hero-subtitle">Centralized Voluntary Blood Donor Registry</p>
 
         <p class="hero-description">
-          "The PU Blood Diary is a centralized blood donor database developed to help students, faculty, and staff quickly locate voluntary blood donors during medical emergencies."
+          A privacy-first directory built for students, faculty, and staff of Pondicherry University to quickly locate voluntary blood donors during medical emergencies.
         </p>
 
         <div class="hero-cta-group">
@@ -71,9 +80,9 @@
         </div>
       </div>
 
-      <aside class="blood-board" aria-labelledby="bloodBoardTitle">
+      <aside class="blood-board cb-land cb-land-d1" aria-labelledby="bloodBoardTitle">
         <h2 class="blood-board-title" id="bloodBoardTitle">Need blood now?</h2>
-        <p class="blood-board-sub">Pick the blood group you need. We will open a WhatsApp message to an NSS admin.</p>
+        <p class="blood-board-sub">Pick the blood group you need to open a direct WhatsApp request to an NSS admin.</p>
         <div class="blood-board-grid">
           <a class="blood-tile" href="/search?blood_group=A%2B" aria-label="Request A positive blood"><span class="bt-l">A</span><span class="bt-s">+</span></a>
           <a class="blood-tile" href="/search?blood_group=A-" aria-label="Request A negative blood"><span class="bt-l">A</span><span class="bt-s">&minus;</span></a>
@@ -84,50 +93,49 @@
           <a class="blood-tile" href="/search?blood_group=O%2B" aria-label="Request O positive blood"><span class="bt-l">O</span><span class="bt-s">+</span></a>
           <a class="blood-tile" href="/search?blood_group=O-" aria-label="Request O negative blood"><span class="bt-l">O</span><span class="bt-s">&minus;</span></a>
         </div>
-        <a class="blood-board-more" href="/search">Rare groups (Bombay, Rh-null) and more</a>
+        <a class="blood-board-more" href="/search">Rare groups (Bombay, Rh-null) and more <i class="fas fa-arrow-right" style="font-size:11px;"></i></a>
       </aside>
     </section>
 
-    <!-- ===== FEATURES SECTION ===== -->
-    <section class="panel">
+    <!-- ===== FEATURES SECTION (Corbel Solid Tiles) ===== -->
+    <section class="panel cb-land cb-land-d2">
       <div class="section-heading">
         <h2>Why PU Blood Diary?</h2>
-        <div class="section-divider"></div>
+        <p>Four principles behind a faster, safer campus donor network.</p>
       </div>
 
       <div class="feature-strip">
-        <div class="feature">
+        <article class="feature cb-tile cb-sky">
           <div class="feature-icon"><i class="fas fa-user-plus"></i></div>
           <h3>Register as Donor</h3>
-          <p>Simple registration system across all 45 university departments.</p>
-        </div>
+          <p>Simple registration system across all 45 university departments and centres.</p>
+        </article>
 
-        <div class="feature">
+        <article class="feature cb-tile cb-mint">
           <div class="feature-icon"><i class="fas fa-search"></i></div>
           <h3>Quick Search</h3>
-          <p>Filter voluntary donors by blood group, department, or state.</p>
-        </div>
+          <p>Filter voluntary donors by blood group, department, language, or state.</p>
+        </article>
 
-        <div class="feature">
+        <article class="feature cb-tile cb-lemon">
           <div class="feature-icon"><i class="fas fa-phone-alt"></i></div>
           <h3>Emergency Access</h3>
-          <p>Facilitates swift contact with potential donors via Admins.</p>
-        </div>
+          <p>Facilitates swift coordination with eligible donors through NSS Admins.</p>
+        </article>
 
-        <div class="feature">
+        <article class="feature cb-tile cb-coral">
           <div class="feature-icon"><i class="fas fa-shield-alt"></i></div>
           <h3>Privacy Protected</h3>
-          <p>Donor contact details are protected and shared safely via Admin WhatsApp.</p>
-        </div>
+          <p>Donor phone numbers stay confidential and are shared safely via Admin WhatsApp.</p>
+        </article>
       </div>
     </section>
 
     <!-- ===== CONTACT US SECTION ===== -->
-    <section id="contact-us" class="contact-panel">
+    <section id="contact-us" class="contact-panel cb-land cb-land-d3">
       <div class="section-heading">
-        <h2><i class="fas fa-headset me-2"></i> Contact Us / Admin Support</h2>
-        <p>To request blood donor contact details during medical emergencies or for any support, please contact the Admins directly via Call or WhatsApp:</p>
-        <div class="section-divider"></div>
+        <h2>Contact Us / Admin Support</h2>
+        <p>To request blood donor contact details during medical emergencies or for any support, reach the Admins directly via Call or WhatsApp:</p>
       </div>
 
       <div class="admin-lines">
@@ -159,13 +167,12 @@
       <img src="/images/pondilogo.png" alt="PU Logo" class="footer-logo-img">
       <img src="/images/40yearslogo.jpg" alt="40 Years Logo" class="footer-logo-img" style="border-radius:4px;">
     </div>
-    <div class="footer-brand"><i class="fas fa-droplet text-primary-red"></i> PU Blood Diary</div>
+    <div class="footer-brand"><i class="fas fa-droplet"></i> PU Blood Diary</div>
     <div class="footer-tagline">An initiative by NSS Pondicherry University</div>
-    <div class="footer-copyright">
-      &copy; NSS Pondicherry University. All Rights Reserved.
-    </div>
+    <div class="footer-copyright">&copy; NSS Pondicherry University. All Rights Reserved.</div>
   </footer>
 
+  <script src="/js/corbel-ui.js?v=3.0.0"></script>
   <script src="/js/main.js?v=1.0.2"></script>
 </body>
 </html>
