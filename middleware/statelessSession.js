@@ -1,10 +1,31 @@
 const crypto = require('crypto');
 
-const SECRET = process.env.SESSION_SECRET || 'pu_blood_directory_nss_secret_key_2026';
+const EPHEMERAL_DEV_SECRET = crypto.randomBytes(32).toString('hex');
+
+function getSessionSecret() {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+    return process.env.SESSION_SECRET;
+  }
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+    console.warn('[Security] SESSION_SECRET is not set in environment; using ephemeral per-instance secret.');
+  }
+  return EPHEMERAL_DEV_SECRET;
+}
+
+function appendSetCookie(res, cookieValue) {
+  const existing = res.getHeader('Set-Cookie');
+  if (!existing) {
+    res.setHeader('Set-Cookie', cookieValue);
+  } else if (Array.isArray(existing)) {
+    res.setHeader('Set-Cookie', [...existing, cookieValue]);
+  } else {
+    res.setHeader('Set-Cookie', [existing, cookieValue]);
+  }
+}
 
 function signToken(data) {
   const payloadStr = Buffer.from(JSON.stringify(data)).toString('base64url');
-  const hmac = crypto.createHmac('sha256', SECRET).update(payloadStr).digest('base64url');
+  const hmac = crypto.createHmac('sha256', getSessionSecret()).update(payloadStr).digest('base64url');
   return `${payloadStr}.${hmac}`;
 }
 
@@ -14,8 +35,10 @@ function verifyToken(token) {
   if (parts.length !== 2) return null;
   const [payloadStr, hmacStr] = parts;
   try {
-    const expectedHmac = crypto.createHmac('sha256', SECRET).update(payloadStr).digest('base64url');
-    if (crypto.timingSafeEqual(Buffer.from(hmacStr), Buffer.from(expectedHmac))) {
+    const expectedHmac = crypto.createHmac('sha256', getSessionSecret()).update(payloadStr).digest('base64url');
+    const a = Buffer.from(hmacStr);
+    const b = Buffer.from(expectedHmac);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
       const data = JSON.parse(Buffer.from(payloadStr, 'base64url').toString('utf8'));
       if (data.exp && Date.now() > data.exp) return null;
       return data;
@@ -32,16 +55,21 @@ function parseCookies(req) {
   if (rc) {
     rc.split(';').forEach(cookie => {
       const parts = cookie.split('=');
-      const key = parts.shift().trim();
+      const key = parts.shift()?.trim();
       if (key) {
-        list[key] = decodeURIComponent(parts.join('='));
+        const rawVal = parts.join('=');
+        try {
+          list[key] = decodeURIComponent(rawVal);
+        } catch (e) {
+          list[key] = rawVal;
+        }
       }
     });
   }
   return list;
 }
 
-const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes in milliseconds
+const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 
 function statelessSessionMiddleware(req, res, next) {
   const cookies = parseCookies(req);
@@ -59,6 +87,7 @@ function statelessSessionMiddleware(req, res, next) {
   }
 
   req.session = sessionData;
+  req.cookiesMap = cookies;
 
   req.session.destroy = (cb) => {
     const isProduction = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
@@ -70,13 +99,16 @@ function statelessSessionMiddleware(req, res, next) {
       'SameSite=Lax'
     ];
     if (isProduction) cookieOptions.push('Secure');
-    res.setHeader('Set-Cookie', cookieOptions.join('; '));
+    appendSetCookie(res, cookieOptions.join('; '));
     req.session = {};
     if (cb) cb();
   };
 
+  let sessionWritten = false;
   const setSessionCookie = () => {
+    if (sessionWritten) return;
     if (req.session && req.session.admin && !res.headersSent) {
+      sessionWritten = true;
       const isProduction = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
       const now = Date.now();
       const tokenPayload = {
@@ -95,7 +127,7 @@ function statelessSessionMiddleware(req, res, next) {
       if (isProduction) {
         cookieOptions.push('Secure');
       }
-      res.setHeader('Set-Cookie', cookieOptions.join('; '));
+      appendSetCookie(res, cookieOptions.join('; '));
     }
   };
 
@@ -123,5 +155,8 @@ function statelessSessionMiddleware(req, res, next) {
 module.exports = {
   signToken,
   verifyToken,
+  parseCookies,
+  appendSetCookie,
+  getSessionSecret,
   statelessSessionMiddleware
 };

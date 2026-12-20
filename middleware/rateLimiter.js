@@ -1,39 +1,56 @@
 const rateLimit = require('express-rate-limit');
 
-// Strict rate limiter for admin login to prevent brute force
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // Limit to 10 login requests per window per IP
+  windowMs: 15 * 60 * 1000,
+  max: 10,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     success: false,
-    message: 'Too many login attempts. Please try again after 15 minutes.'
+    code: 'RATE_LIMITED',
+    message: 'Too many authentication attempts. Please try again after 15 minutes.'
   }
 });
 
-// Rate limiter for donor registration & updates
 const registrationLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 20, // 20 registrations per hour per IP
+  windowMs: 60 * 60 * 1000,
+  max: 25,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     success: false,
-    message: 'Too many registration requests from this IP. Please try again later.'
+    code: 'RATE_LIMITED',
+    message: 'Too many registration or update requests from this IP. Please try again later.'
   }
 });
 
-// General API rate limiter
+const lookupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    code: 'RATE_LIMITED',
+    message: 'Too many lookup requests. Please wait a few minutes before trying again.'
+  }
+});
+
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
+  windowMs: 15 * 60 * 1000,
   max: 300,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  message: {
+    success: false,
+    code: 'RATE_LIMITED',
+    message: 'Too many requests. Please slow down and try again shortly.'
+  }
 });
 
 module.exports = {
   loginLimiter,
   registrationLimiter,
+  lookupLimiter,
   apiLimiter
 };

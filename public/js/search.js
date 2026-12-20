@@ -63,7 +63,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const waUrl2 = `https://wa.me/919444470765?text=${encodedMsg}`;
 
     if (previewText) {
-      previewText.innerHTML = `<strong>Selected Blood Group:</strong> <span class="blood-badge" style="font-size:1.05rem; padding:4px 10px; margin-left:6px;">${bloodGroup}</span> ${department ? `(${department})` : ''}<br><span style="font-size:0.85rem; color:var(--text-muted); display:block; margin-top:6px;"><i class="fas fa-check-circle text-success me-1"></i> Ready to send request to Admin via WhatsApp</span>`;
+      const safeBg = window.escapeHtml ? window.escapeHtml(bloodGroup) : bloodGroup;
+      const safeDept = window.escapeHtml ? window.escapeHtml(department) : department;
+      previewText.innerHTML = `<strong>Selected Blood Group:</strong> <span class="blood-badge" style="font-size:1.05rem; padding:4px 10px; margin-left:6px;">${safeBg}</span> ${safeDept ? `(${safeDept})` : ''}<br><span style="font-size:0.85rem; color:var(--text-muted); display:block; margin-top:6px;"><i class="fas fa-check-circle text-success me-1"></i> Ready to send request to Admin via WhatsApp</span>`;
     }
 
     if (btnWa1) {

@@ -24,16 +24,14 @@ const PendingUpdateModel = {
   },
 
   async approvePendingUpdate(id, adminUsername, clientIp = '') {
-    const [rows] = await db.query('SELECT * FROM pending_donation_updates WHERE id = ? AND status = "pending"', [id]);
+    const [rows] = await db.query("SELECT * FROM pending_donation_updates WHERE id = ? AND status = 'pending'", [id]);
     if (!rows || rows.length === 0) return false;
 
     const reqRecord = rows[0];
     const { register_number, requested_date, donor_name } = reqRecord;
 
-    // Apply updated date to donor record
     await DonorModel.updateLastDonationDate(register_number, requested_date);
 
-    // Update pending record status
     const updateSql = `
       UPDATE pending_donation_updates
       SET status = 'approved', reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ?
@@ -41,7 +39,6 @@ const PendingUpdateModel = {
     `;
     await db.query(updateSql, [adminUsername, id]);
 
-    // Log action
     await LogModel.addLog(
       adminUsername,
       'Approved Donation Update',
@@ -53,7 +50,7 @@ const PendingUpdateModel = {
   },
 
   async rejectPendingUpdate(id, adminUsername, clientIp = '') {
-    const [rows] = await db.query('SELECT * FROM pending_donation_updates WHERE id = ? AND status = "pending"', [id]);
+    const [rows] = await db.query("SELECT * FROM pending_donation_updates WHERE id = ? AND status = 'pending'", [id]);
     if (!rows || rows.length === 0) return false;
 
     const reqRecord = rows[0];
@@ -66,7 +63,6 @@ const PendingUpdateModel = {
     `;
     await db.query(updateSql, [adminUsername, id]);
 
-    // Log action
     await LogModel.addLog(
       adminUsername,
       'Rejected Donation Update',

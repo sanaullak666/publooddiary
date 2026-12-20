@@ -1,40 +1,51 @@
 const DonorModel = require('../models/donorModel');
-const { validateDonorData } = require('../utils/validator');
+const { DonorSchema } = require('../utils/validator');
 
 const DonorController = {
   async register(req, res) {
     try {
-      const validation = validateDonorData(req.body, { isPublic: true });
-      if (!validation.valid) {
-        return res.status(400).json({
-          success: false,
-          message: validation.errors.join(' ')
-        });
-      }
+      const normalized = req.normalizedDonor || DonorSchema.validateDonor(req.body, { isPublic: true }).normalized;
 
-      const { register_number, email } = req.body;
+      const dupCheck = await DonorModel.checkDuplicates({
+        register_number: normalized.register_number,
+        email: normalized.email,
+        contact_number: normalized.contact_number
+      });
 
-      // Check duplicates
-      const dupCheck = await DonorModel.checkDuplicates(register_number, email);
       if (dupCheck.duplicate) {
-        const fieldName = dupCheck.field === 'register_number' ? 'University Register Number' : 'Email Address';
+        const labelMap = {
+          register_number: 'University Register Number',
+          email: 'Email Address',
+          contact_number: 'Mobile Number'
+        };
+        const fieldLabel = labelMap[dupCheck.field] || dupCheck.field;
+        const msg = `A donor with this ${fieldLabel} is already registered. Use Update Donation Date if you already have an account.`;
         return res.status(409).json({
           success: false,
-          message: `A donor with this ${fieldName} is already registered.`
+          code: 'DUPLICATE_RECORD',
+          field: dupCheck.field,
+          message: msg,
+          errors: { [dupCheck.field]: msg }
         });
       }
 
-      const donorId = await DonorModel.create(req.body);
+      const donorId = await DonorModel.create(normalized, { approval_status: 'pending' });
+      const eligibility = DonorSchema.getDonationEligibility(normalized.last_donated_date, normalized.gender);
+      const registrationCode = `PUBD-${String(donorId).padStart(5, '0')}`;
 
       return res.status(201).json({
         success: true,
-        message: 'Registration Successful. Thank you for registering with PU Blood Diary.',
-        donorId
+        message: 'Registration successful. Thank you for joining PU Blood Diary.',
+        donorId,
+        registrationCode,
+        eligibility,
+        warnings: req.donorWarnings || []
       });
     } catch (err) {
       console.error('[DonorController.register] Error:', err);
       return res.status(500).json({
         success: false,
+        code: 'SERVER_ERROR',
         message: 'An internal server error occurred while registering. Please try again.'
       });
     }
@@ -43,10 +54,11 @@ const DonorController = {
   async lookupForUpdate(req, res) {
     try {
       const { identifier } = req.query;
-      if (!identifier || identifier.trim() === '') {
+      if (!identifier || String(identifier).trim() === '') {
         return res.status(400).json({
           success: false,
-          message: 'Please provide either University Register Number or Email Address.'
+          code: 'VALIDATION_ERROR',
+          message: 'Enter your University Register Number, Email Address, or 10-digit Mobile Number.'
         });
       }
 
@@ -54,26 +66,28 @@ const DonorController = {
       if (!donor) {
         return res.status(404).json({
           success: false,
-          message: 'No registered donor found with the provided Register Number or Email.'
+          code: 'NOT_FOUND',
+          message: 'No registered donor found matching that Register Number, Email, or Mobile Number.'
         });
       }
 
-      // Return ONLY non-editable display fields
       return res.json({
         success: true,
         donor: {
           name: donor.name,
+          gender: donor.gender,
           blood_group: donor.blood_group,
           department: donor.department,
           last_donated_date: donor.last_donated_date,
           register_number: donor.register_number,
-          email: donor.email
+          eligibility: donor.eligibility
         }
       });
     } catch (err) {
       console.error('[DonorController.lookupForUpdate] Error:', err);
       return res.status(500).json({
         success: false,
+        code: 'SERVER_ERROR',
         message: 'Error looking up donor record.'
       });
     }
@@ -85,37 +99,54 @@ const DonorController = {
       if (!identifier || !new_donation_date) {
         return res.status(400).json({
           success: false,
-          message: 'Identifier and new donation date are required.'
+          code: 'VALIDATION_ERROR',
+          message: 'Donor identifier and new donation date are required.'
         });
       }
 
-      // Date check
-      const inputDate = new Date(new_donation_date);
-      const today = new Date();
-      today.setHours(23, 59, 59, 999);
-      if (isNaN(inputDate.getTime()) || inputDate > today) {
+      const dateCheck = DonorSchema.validateDonor(
+        { last_donated_date: new_donation_date },
+        { isPublic: false, partialFields: ['last_donated_date'] }
+      );
+      if (!dateCheck.valid) {
         return res.status(400).json({
           success: false,
-          message: 'New donation date cannot be in the future.'
+          code: 'VALIDATION_ERROR',
+          message: dateCheck.errors.join(' '),
+          errors: dateCheck.errorsByField
         });
       }
 
-      const updated = await DonorModel.updateLastDonationDate(identifier, new_donation_date);
-      if (!updated) {
+      const existing = await DonorModel.findByRegisterNumberOrEmail(identifier);
+      if (!existing) {
         return res.status(404).json({
           success: false,
-          message: 'Donor record not found or update failed.'
+          code: 'NOT_FOUND',
+          message: 'Donor record not found.'
         });
       }
+
+      const updated = await DonorModel.updateLastDonationDate(existing.register_number, dateCheck.normalized.last_donated_date);
+      if (!updated) {
+        return res.status(400).json({
+          success: false,
+          code: 'UPDATE_FAILED',
+          message: 'Failed to update donation date.'
+        });
+      }
+
+      const eligibility = DonorSchema.getDonationEligibility(dateCheck.normalized.last_donated_date, existing.gender);
 
       return res.json({
         success: true,
-        message: 'Last blood donation date updated successfully.'
+        message: 'Last blood donation date updated successfully.',
+        eligibility
       });
     } catch (err) {
       console.error('[DonorController.updateDonationDate] Error:', err);
       return res.status(500).json({
         success: false,
+        code: 'SERVER_ERROR',
         message: 'Server error updating donation date.'
       });
     }
@@ -133,6 +164,7 @@ const DonorController = {
       console.error('[DonorController.publicSearch] Error:', err);
       return res.status(500).json({
         success: false,
+        code: 'SERVER_ERROR',
         message: 'Error fetching blood donor search results.'
       });
     }

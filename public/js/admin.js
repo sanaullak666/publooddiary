@@ -1,60 +1,70 @@
 /* ====================================================================
-   PU Blood Diary - Admin Dashboard Logic
+   PU Blood Diary - Admin Dashboard Logic (RBAC, CSRF, Shared Validation)
    ==================================================================== */
 
-document.addEventListener('DOMContentLoaded', () => {
-  // Session Guard Check
-  checkAdminSession();
+let currentAdminRole = 'viewer';
+let currentPage = 1;
+let currentTotalPages = 1;
+const selectedDonorIds = new Set();
+let tabAddValidator = null;
 
-  // Populate Filter & Add Donor Form Dropdowns
+function getDepts() { return window.PU_DEPARTMENTS || []; }
+function getStates() { return window.INDIAN_STATES_UTS || []; }
+function getLangs() { return window.CONSTITUTIONAL_LANGUAGES || []; }
+
+function canWrite() {
+  return currentAdminRole === 'super_admin' || currentAdminRole === 'staff';
+}
+
+function canDeleteOrManageTeam() {
+  return currentAdminRole === 'super_admin';
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await checkAdminSession();
   populateAdminFilterDropdowns();
   populateTabAddDonorDropdowns();
-
-  // Initial Donor Load
+  initTabAddValidator();
   loadDonors(1);
 
-  // Filter & Search Form Submit & Reset Handlers
   const filterForm = document.getElementById('adminFilterForm');
   if (filterForm) {
     filterForm.addEventListener('submit', (e) => {
       e.preventDefault();
       loadDonors(1);
     });
-
     filterForm.addEventListener('reset', () => {
-      setTimeout(() => {
-        loadDonors(1);
-      }, 50);
+      setTimeout(() => loadDonors(1), 50);
     });
   }
 
-  // Tab Add Donor Form Handler
-  const tabForm = document.getElementById('adminTabAddDonorForm');
-  if (tabForm) {
-    tabForm.addEventListener('submit', handleTabAddDonorSubmit);
-  }
+  document.getElementById('adminTabAddDonorForm')?.addEventListener('submit', handleTabAddDonorSubmit);
+  document.getElementById('createAdminUserForm')?.addEventListener('submit', handleCreateAdminUser);
 
-  // Tab Navigation Listeners & Back Buttons
+  // Tab Navigation & Dock Bindings (CSP-safe)
   document.getElementById('tabBtnDirectory')?.addEventListener('click', () => switchAdminTab('directory'));
   document.getElementById('tabBtnAddDonor')?.addEventListener('click', () => switchAdminTab('addDonor'));
   document.getElementById('tabBtnLogs')?.addEventListener('click', () => switchAdminTab('logs'));
+  document.getElementById('tabBtnTeam')?.addEventListener('click', () => switchAdminTab('team'));
   document.getElementById('tabBtnAppearance')?.addEventListener('click', () => switchAdminTab('appearance'));
   document.getElementById('btnNavRegisterDonor')?.addEventListener('click', () => switchAdminTab('addDonor'));
   document.getElementById('btnBackToDirTop')?.addEventListener('click', () => switchAdminTab('directory'));
   document.getElementById('btnBackToDirBottom')?.addEventListener('click', () => switchAdminTab('directory'));
+
   document.querySelectorAll('[data-dock-tab]').forEach(btn => {
     btn.addEventListener('click', () => switchAdminTab(btn.dataset.dockTab));
   });
+
   document.querySelectorAll('[data-kpi-action]').forEach(btn => {
     btn.addEventListener('click', () => {
       const action = btn.dataset.kpiAction;
       if (action === 'focus-search') {
         const el = document.getElementById('adminSearchInput');
-        document.getElementById('adminFilterForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        safeScrollIntoView(document.getElementById('adminFilterForm'), 'center');
         if (el) setTimeout(() => el.focus({ preventScroll: true }), 180);
       } else if (action === 'focus-blood-group') {
         const el = document.getElementById('adminFilterBloodGroup');
-        document.getElementById('adminFilterForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        safeScrollIntoView(document.getElementById('adminFilterForm'), 'center');
         if (el) setTimeout(() => el.focus({ preventScroll: true }), 180);
       } else if (action === 'tab-logs') {
         switchAdminTab('logs');
@@ -63,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
+
   document.getElementById('tabAddHasHealth')?.addEventListener('change', (e) => {
     const box = document.getElementById('tabHealthDetailsBox');
     if (box) box.style.display = e.target.value === '1' ? 'block' : 'none';
@@ -71,8 +82,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const box = document.getElementById('tabMedicineDetailsBox');
     if (box) box.style.display = e.target.value === '1' ? 'block' : 'none';
   });
+
   document.getElementById('logSearchInput')?.addEventListener('input', () => loadAuditLogs(1));
   document.getElementById('btnSearchLogs')?.addEventListener('click', () => loadAuditLogs(1));
+
   document.querySelectorAll('.btn-back-directory').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
@@ -80,16 +93,45 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Export Button Listeners
+  // Exports
   document.getElementById('btnExportCsv')?.addEventListener('click', () => triggerExport('csv'));
   document.getElementById('btnExportExcel')?.addEventListener('click', () => triggerExport('excel'));
   document.getElementById('btnPrintReport')?.addEventListener('click', () => triggerExport('print'));
 
-  // Event Delegation for Table Action Buttons (View, Edit, Delete)
+  // Bulk Selection Controls
+  document.getElementById('selectAllDonors')?.addEventListener('change', (e) => {
+    const checked = e.target.checked;
+    document.querySelectorAll('.row-select-cb').forEach(cb => {
+      cb.checked = checked;
+      const id = Number(cb.dataset.id);
+      if (checked) selectedDonorIds.add(id);
+      else selectedDonorIds.delete(id);
+    });
+    updateBulkBar();
+  });
+
+  document.getElementById('btnClearBulkSelection')?.addEventListener('click', () => {
+    selectedDonorIds.clear();
+    document.querySelectorAll('.row-select-cb, #selectAllDonors').forEach(cb => { cb.checked = false; });
+    updateBulkBar();
+  });
+
+  document.getElementById('btnApplyBulkAction')?.addEventListener('click', handleBulkActionClick);
+
+  // Table Event Delegation (Row actions + Checkboxes)
   const tbody = document.getElementById('donorsTableBody');
   if (tbody) {
+    tbody.addEventListener('change', (e) => {
+      const cb = e.target.closest('.row-select-cb');
+      if (!cb) return;
+      const id = Number(cb.dataset.id);
+      if (cb.checked) selectedDonorIds.add(id);
+      else selectedDonorIds.delete(id);
+      updateBulkBar();
+    });
+
     tbody.addEventListener('click', (e) => {
-      const btn = e.target.closest('button');
+      const btn = e.target.closest('button[data-action]');
       if (!btn) return;
       const action = btn.dataset.action;
       const id = btn.dataset.id;
@@ -97,71 +139,145 @@ document.addEventListener('DOMContentLoaded', () => {
       if (action === 'view') viewDonorDetails(id);
       if (action === 'edit') editDonorRecord(id);
       if (action === 'delete') confirmDeleteDonor(id, name);
+      if (action === 'retry-donors') loadDonors(currentPage);
     });
   }
 
-  // Pagination Event Delegation Listeners
-  const adminPagEl = document.getElementById('adminPagination');
-  if (adminPagEl) {
-    adminPagEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-page]');
-      if (!btn || btn.disabled) return;
-      const targetPage = parseInt(btn.dataset.page, 10);
-      if (!isNaN(targetPage) && targetPage > 0) {
-        loadDonors(targetPage);
-        const tableContainer = document.querySelector('.table-responsive');
-        if (tableContainer) tableContainer.scrollIntoView({ behavior: 'smooth' });
+  // Team role updates
+  document.getElementById('teamUsersTableBody')?.addEventListener('change', async (e) => {
+    const sel = e.target.closest('select[data-user-role-id]');
+    if (!sel) return;
+    const id = sel.dataset.userRoleId;
+    try {
+      const res = await apiFetch(`/api/admin/users/${id}/role`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: sel.value })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message, 'success');
+      } else {
+        showToast(data.message || 'Could not update role.', 'error');
+        loadTeamUsers();
       }
-    });
-  }
+    } catch (err) {
+      showToast('Network error updating user role.', 'error');
+    }
+  });
 
-  const logsPagEl = document.getElementById('logsPagination');
-  if (logsPagEl) {
-    logsPagEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-page]');
-      if (!btn || btn.disabled) return;
-      const targetPage = parseInt(btn.dataset.page, 10);
-      if (!isNaN(targetPage) && targetPage > 0) {
-        loadAuditLogs(targetPage);
-      }
-    });
-  }
+  // Pagination Delegation
+  document.getElementById('adminPagination')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-page]');
+    if (!btn || btn.disabled) return;
+    const targetPage = parseInt(btn.dataset.page, 10);
+    if (!isNaN(targetPage) && targetPage > 0) {
+      loadDonors(targetPage);
+      safeScrollIntoView(document.querySelector('.table-responsive'), 'start');
+    }
+  });
 
-  // Logout Button Handler
-  const logoutBtn = document.getElementById('adminLogoutBtn');
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', handleLogout);
-  }
+  document.getElementById('logsPagination')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-page]');
+    if (!btn || btn.disabled) return;
+    const targetPage = parseInt(btn.dataset.page, 10);
+    if (!isNaN(targetPage) && targetPage > 0) {
+      loadAuditLogs(targetPage);
+    }
+  });
 
-  // Initialize 30-Minute Inactivity Session Timeout
+  document.getElementById('adminLogoutBtn')?.addEventListener('click', handleLogout);
   initInactivityTracker();
 });
 
-let currentPage = 1;
-let currentTotalPages = 1;
+async function checkAdminSession() {
+  try {
+    const res = await fetch('/api/admin/session', { credentials: 'same-origin' });
+    if (res.status === 401 || res.status === 404) {
+      window.location.href = '/404';
+      return;
+    }
+    const data = await res.json();
+    if (!data.authenticated) {
+      window.location.href = '/404';
+      return;
+    }
+
+    currentAdminRole = data.admin?.role || 'viewer';
+    const displayName = (data.admin && data.admin.name && data.admin.name !== 'NSS Administrator') ? data.admin.name : 'Admin';
+    const nameEl = document.getElementById('adminNameDisplay');
+    if (nameEl) nameEl.textContent = displayName;
+
+    const roleEl = document.getElementById('adminRoleDisplay');
+    if (roleEl) roleEl.textContent = currentAdminRole.replace('_', ' ');
+
+    const avatarEl = document.getElementById('cbAdminInitials');
+    if (avatarEl) {
+      avatarEl.textContent = displayName.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'AD';
+    }
+
+    applyRolePermissionsToUi();
+  } catch (err) {
+    console.error('Session check failed:', err);
+    window.location.href = '/404';
+  }
+}
+
+function applyRolePermissionsToUi() {
+  const writable = canWrite();
+  const isSuper = canDeleteOrManageTeam();
+
+  const btnNavAdd = document.getElementById('btnNavRegisterDonor');
+  const tabAdd = document.getElementById('tabBtnAddDonor');
+  const dockAdd = document.querySelector('[data-dock-tab="addDonor"]');
+  const exportBar = document.getElementById('adminExportBar');
+  if (btnNavAdd) btnNavAdd.style.display = writable ? '' : 'none';
+  if (tabAdd) tabAdd.style.display = writable ? '' : 'none';
+  if (dockAdd) dockAdd.style.display = writable ? '' : 'none';
+  if (exportBar) exportBar.style.display = writable ? '' : 'none';
+
+  const tabTeam = document.getElementById('tabBtnTeam');
+  const dockTeam = document.getElementById('dockBtnTeam');
+  if (tabTeam) tabTeam.style.display = isSuper ? '' : 'none';
+  if (dockTeam) dockTeam.style.display = isSuper ? '' : 'none';
+
+  const softDelOpt = document.getElementById('bulkOptSoftDelete');
+  if (softDelOpt) softDelOpt.style.display = isSuper ? '' : 'none';
+}
 
 function switchAdminTab(tabName) {
   if (typeof closeModal === 'function') closeModal();
-  const dirSection = document.getElementById('tabSectionDirectory');
-  const addSection = document.getElementById('tabSectionAddDonor');
-  const logSection = document.getElementById('tabSectionLogs');
-  const appSection = document.getElementById('tabSectionAppearance');
+  if (tabName === 'addDonor' && !canWrite()) {
+    showToast('Viewer role cannot register new donors.', 'error');
+    return;
+  }
+  if (tabName === 'team' && !canDeleteOrManageTeam()) {
+    showToast('Only Super Admin can manage team roles.', 'error');
+    return;
+  }
 
-  const btnDir = document.getElementById('tabBtnDirectory');
-  const btnAdd = document.getElementById('tabBtnAddDonor');
-  const btnLogs = document.getElementById('tabBtnLogs');
-  const btnApp = document.getElementById('tabBtnAppearance');
+  const sections = {
+    directory: 'tabSectionDirectory',
+    addDonor: 'tabSectionAddDonor',
+    logs: 'tabSectionLogs',
+    team: 'tabSectionTeam',
+    appearance: 'tabSectionAppearance'
+  };
+  const buttons = {
+    directory: 'tabBtnDirectory',
+    addDonor: 'tabBtnAddDonor',
+    logs: 'tabBtnLogs',
+    team: 'tabBtnTeam',
+    appearance: 'tabBtnAppearance'
+  };
 
-  if (dirSection) dirSection.style.display = tabName === 'directory' ? 'block' : 'none';
-  if (addSection) addSection.style.display = tabName === 'addDonor' ? 'block' : 'none';
-  if (logSection) logSection.style.display = tabName === 'logs' ? 'block' : 'none';
-  if (appSection) appSection.style.display = tabName === 'appearance' ? 'block' : 'none';
-
-  if (btnDir) btnDir.classList.toggle('active', tabName === 'directory');
-  if (btnAdd) btnAdd.classList.toggle('active', tabName === 'addDonor');
-  if (btnLogs) btnLogs.classList.toggle('active', tabName === 'logs');
-  if (btnApp) btnApp.classList.toggle('active', tabName === 'appearance');
-
+  Object.entries(sections).forEach(([key, id]) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = key === tabName ? 'block' : 'none';
+  });
+  Object.entries(buttons).forEach(([key, id]) => {
+    document.getElementById(id)?.classList.toggle('active', key === tabName);
+  });
   document.querySelectorAll('[data-dock-tab]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.dockTab === tabName);
   });
@@ -172,273 +288,743 @@ function switchAdminTab(tabName) {
       directory: 'Dashboard',
       addDonor: 'Register Donor',
       logs: 'Audit Logs',
+      team: 'Team & Roles',
       appearance: 'Appearance'
     };
     titleEl.textContent = titles[tabName] || 'Dashboard';
   }
 
   if (tabName === 'directory') {
-    if (typeof loadDonors === 'function') loadDonors(1);
+    loadDonors(currentPage || 1);
     if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
   } else if (tabName === 'logs') {
-    if (typeof loadAuditLogs === 'function') loadAuditLogs(1);
+    loadAuditLogs(1);
+  } else if (tabName === 'team') {
+    loadTeamUsers();
   }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 }
 
-async function loadAuditLogs(page = 1) {
-  const pageNum = parseInt(page, 10) || 1;
-  const tbody = document.getElementById('auditLogsTableBody');
-  const paginationEl = document.getElementById('logsPagination');
+function getActiveFilterParams() {
+  return {
+    search: document.getElementById('adminSearchInput')?.value.trim() || '',
+    blood_group: document.getElementById('adminFilterBloodGroup')?.value || '',
+    department: document.getElementById('adminFilterDept')?.value || '',
+    city: document.getElementById('adminFilterCity')?.value.trim() || '',
+    state_ut: document.getElementById('adminFilterState')?.value || '',
+    eligibility: document.getElementById('adminFilterEligibility')?.value || '',
+    approval_status: document.getElementById('adminFilterApproval')?.value || '',
+    is_active: document.getElementById('adminFilterActive')?.value || '',
+    language: document.getElementById('adminFilterLanguage')?.value.trim() || '',
+    has_health_problem: document.getElementById('adminFilterHealth')?.value || '',
+    has_regular_medicine: document.getElementById('adminFilterMedicine')?.value || '',
+    consumes_alcohol_substance: document.getElementById('adminFilterSubstance')?.value || '',
+    last_donated_start: document.getElementById('adminFilterDateStart')?.value || '',
+    last_donated_end: document.getElementById('adminFilterDateEnd')?.value || '',
+    sort_by: document.getElementById('adminSortBy')?.value || 'created_at',
+    sort_order: document.getElementById('adminSortOrder')?.value || 'DESC'
+  };
+}
+
+async function loadDonors(page = 1) {
+  const tbody = document.getElementById('donorsTableBody');
   if (!tbody) return;
 
-  const search = document.getElementById('logSearchInput')?.value.trim() || '';
-  const params = new URLSearchParams({ page: pageNum, limit: 15, search });
+  const pageNum = parseInt(page, 10) || 1;
+  const params = new URLSearchParams({
+    ...getActiveFilterParams(),
+    page: String(pageNum),
+    limit: '10'
+  });
+
+  tbody.innerHTML = `
+    <tr>
+      <td colspan="8" style="text-align:center; padding:2.5rem 1rem;">
+        <div style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+          <svg class="custom-spinner" viewBox="25 25 50 50"><circle r="20" cy="50" cx="50"></circle></svg>
+          <span class="cb-muted">Loading donor records...</span>
+        </div>
+      </td>
+    </tr>
+  `;
 
   try {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="5" style="text-align:center; padding:3rem 1rem;">
-          <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;">
-            <svg class="custom-spinner" viewBox="25 25 50 50">
-              <circle r="20" cy="50" cx="50"></circle>
-            </svg>
-            <span style="font-weight:600; color:var(--text-muted); font-size:0.95rem;">Loading activity logs...</span>
-          </div>
-        </td>
-      </tr>
-    `;
-    const res = await fetch(`/api/admin/logs?${params.toString()}`);
-    const data = await res.json();
-
-    if (res.ok && data.success) {
-      if (!data.logs || data.logs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:2rem; color:var(--text-muted);"><i class="fas fa-info-circle me-2"></i> No activity logs recorded yet.</td></tr>';
-        if (paginationEl) paginationEl.innerHTML = '';
-        return;
-      }
-
-      tbody.innerHTML = data.logs.map(log => `
-        <tr>
-          <td><small style="font-weight:600;">${formatDateTime(log.created_at)}</small></td>
-          <td><span class="badge bg-navy-lighter text-navy" style="font-family:monospace;"><i class="fas fa-user-shield me-1"></i> ${log.admin_username || 'admin'}</span></td>
-          <td><strong style="color:var(--primary-red);">${log.action || ''}</strong></td>
-          <td>${log.details || ''}</td>
-          <td><code>${log.ip_address || '127.0.0.1'}</code></td>
-        </tr>
-      `).join('');
-
-      if (paginationEl) {
-        const curPage = parseInt(data.page, 10) || 1;
-        const totPages = Math.max(1, parseInt(data.totalPages, 10) || 1);
-        const prevPage = curPage - 1;
-        const nextPage = curPage + 1;
-        const prevDisabled = curPage <= 1 ? 'disabled' : '';
-        const nextDisabled = curPage >= totPages ? 'disabled' : '';
-
-        paginationEl.innerHTML = `
-          <div style="font-size:0.88rem; color:var(--text-muted);">
-            Showing Log Page <strong>${curPage}</strong> of <strong>${totPages}</strong> (${data.totalCount} Total System Events)
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <button type="button" data-page="${prevPage}" class="btn btn-sm btn-outline-red" ${prevDisabled}>&larr; Previous</button>
-            <button type="button" data-page="${nextPage}" class="btn btn-sm btn-outline-red" ${nextDisabled}>Next &rarr;</button>
-          </div>
-        `;
-      }
-    } else {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--primary-red); padding:2rem;">${data.message || 'Failed to load logs.'}</td></tr>`;
-    }
-  } catch (err) {
-    console.error('Error loading audit logs:', err);
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--primary-red); padding:2rem;">Network error loading activity logs.</td></tr>';
-  }
-}
-
-function openAddDonorModal() {
-  switchAdminTab('addDonor');
-}
-
-function getDepts() {
-  return window.PU_DEPARTMENTS || (typeof PU_DEPARTMENTS !== 'undefined' ? PU_DEPARTMENTS : []);
-}
-function getStates() {
-  return window.INDIAN_STATES_UTS || (typeof INDIAN_STATES_UTS !== 'undefined' ? INDIAN_STATES_UTS : []);
-}
-function getLangs() {
-  return window.CONSTITUTIONAL_LANGUAGES || (typeof CONSTITUTIONAL_LANGUAGES !== 'undefined' ? CONSTITUTIONAL_LANGUAGES : []);
-}
-
-function populateTabAddDonorDropdowns() {
-  const tabDept = document.getElementById('tabAddDept');
-  if (tabDept) {
-    tabDept.innerHTML = '<option value="">-- Select Department --</option>';
-    getDepts().forEach(dept => {
-      const cleanDept = dept.replace(/^\d+\.\s*/, '');
-      const opt = document.createElement('option');
-      opt.value = cleanDept;
-      opt.textContent = dept;
-      tabDept.appendChild(opt);
-    });
-  }
-
-  const tabState = document.getElementById('tabAddState');
-  if (tabState) {
-    tabState.innerHTML = '<option value="">-- Select State / UT --</option>';
-    getStates().forEach(state => {
-      const opt = document.createElement('option');
-      opt.value = state;
-      opt.textContent = state;
-      tabState.appendChild(opt);
-    });
-  }
-
-  const langContainer = document.getElementById('tabAddLanguagesContainer');
-  if (langContainer) {
-    langContainer.innerHTML = '';
-    getLangs().forEach(lang => {
-      const label = document.createElement('label');
-      label.className = 'checkbox-label';
-      label.style.fontSize = '0.85rem';
-      label.innerHTML = `
-        <input type="checkbox" name="tabLanguages" value="${lang}">
-        <span>${lang}</span>
-      `;
-      langContainer.appendChild(label);
-    });
-  }
-
-  const dateInput = document.getElementById('tabAddDonatedDate');
-  if (dateInput) {
-    dateInput.setAttribute('max', new Date().toISOString().split('T')[0]);
-  }
-}
-
-async function handleTabAddDonorSubmit(e) {
-  e.preventDefault();
-
-  const name = document.getElementById('tabAddName').value.trim();
-  const blood_group = document.getElementById('tabAddBloodGroup').value;
-  const department = document.getElementById('tabAddDept').value;
-  const register_number = document.getElementById('tabAddRegNo').value.trim();
-  const contact_number = document.getElementById('tabAddPhone').value.trim();
-  const alt_contact_number = document.getElementById('tabAddAltPhone').value.trim();
-  const email = document.getElementById('tabAddEmail').value.trim();
-  const state_ut = document.getElementById('tabAddState').value;
-  const last_donated_date = document.getElementById('tabAddDonatedDate').value || null;
-
-  const langBoxes = document.querySelectorAll('input[name="tabLanguages"]:checked');
-  const languages = Array.from(langBoxes).map(cb => cb.value);
-
-  if (!name || !blood_group || !department || !register_number || !contact_number || !email || !state_ut) {
-    showToast('Please complete all required fields (*).', 'error');
-    return;
-  }
-
-  const phoneRegex = /^[6-9]\d{9}$/;
-  if (!phoneRegex.test(contact_number)) {
-    showToast('Please enter a valid 10-digit Indian contact number.', 'error');
-    return;
-  }
-
-  if (alt_contact_number && !phoneRegex.test(alt_contact_number)) {
-    showToast('Alternative contact number must be a valid 10-digit Indian mobile number.', 'error');
-    return;
-  }
-
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
-    showToast('Please enter a valid email address.', 'error');
-    return;
-  }
-
-  if (languages.length === 0) {
-    showToast('Please select at least one language known.', 'error');
-    return;
-  }
-
-  const has_health_problem = document.getElementById('tabAddHasHealth').value === '1';
-  const health_problem_details = has_health_problem ? document.getElementById('tabAddHealthDetails').value.trim() : null;
-  if (has_health_problem && !health_problem_details) {
-    showToast('Please specify details for the regular health problem.', 'error');
-    return;
-  }
-
-  const has_regular_medicine = document.getElementById('tabAddHasMedicine').value === '1';
-  const medicine_details = has_regular_medicine ? document.getElementById('tabAddMedicineDetails').value.trim() : null;
-  if (has_regular_medicine && !medicine_details) {
-    showToast('Please specify details for regular medicine taken.', 'error');
-    return;
-  }
-
-  const consumes_alcohol_substance = document.getElementById('tabAddSubstance').value === '1';
-
-  const payload = {
-    name,
-    blood_group,
-    department,
-    register_number,
-    contact_number,
-    alt_contact_number: alt_contact_number || null,
-    email,
-    state_ut,
-    last_donated_date,
-    languages,
-    has_health_problem,
-    health_problem_details,
-    has_regular_medicine,
-    medicine_details,
-    consumes_alcohol_substance,
-    declaration_agreed: true
-  };
-
-  try {
-    const res = await fetch('/api/admin/donors', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    const data = await res.json();
-    if (res.ok && data.success) {
-      showToast('New donor record registered successfully!', 'success');
-      document.getElementById('adminTabAddDonorForm').reset();
-      switchAdminTab('directory');
-      loadDonors(1);
-    } else {
-      showToast(data.message || 'Failed to add new donor.', 'error');
-    }
-  } catch (err) {
-    console.error(err);
-    showToast('Network error creating donor record.', 'error');
-  }
-}
-
-async function checkAdminSession() {
-  try {
-    const res = await fetch('/api/admin/session');
+    const res = await fetch(`/api/admin/donors?${params.toString()}`, { credentials: 'same-origin' });
     if (res.status === 401 || res.status === 404) {
       window.location.href = '/404';
       return;
     }
     const data = await res.json();
-    if (!data.authenticated) {
-      window.location.href = '/404';
+    if (res.ok && data.success) {
+      renderDonorsTable(data.donors || []);
+      renderPagination(data.page || 1, data.totalPages || 1, data.totalCount || 0);
     } else {
-      const nameEl = document.getElementById('adminNameDisplay');
-      if (nameEl) {
-        const displayName = (data.admin && data.admin.name && data.admin.name !== 'NSS Administrator') ? data.admin.name : 'Admin';
-        nameEl.textContent = displayName;
-        const avatarEl = document.getElementById('cbAdminInitials');
-        if (avatarEl) {
-          avatarEl.textContent = displayName.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'AD';
-        }
-      }
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" style="text-align:center; padding:2rem; color:var(--cb-down);">
+            <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>${escapeHtml(data.message || 'Failed to load donors.')}
+            <button type="button" data-action="retry-donors" class="btn btn-sm btn-outline-red ms-2">Retry</button>
+          </td>
+        </tr>
+      `;
     }
   } catch (err) {
-    console.error('Session check failed:', err);
-    window.location.href = '/404';
+    console.error('Error loading donors:', err);
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center; padding:2rem; color:var(--cb-down);">
+          <i class="fas fa-wifi me-2" aria-hidden="true"></i>Network error loading donor records.
+          <button type="button" data-action="retry-donors" class="btn btn-sm btn-outline-red ms-2">Retry</button>
+        </td>
+      </tr>
+    `;
   }
+}
+
+function renderStatusBadges(d) {
+  const elig = getDonationEligibility(d.last_donated_date, d.gender);
+  const approval = d.approval_status || 'approved';
+  const active = Number(d.is_active) !== 0;
+
+  const approvalBadge = approval === 'approved'
+    ? '<span class="badge bg-success" style="font-size:11px;">Approved</span>'
+    : approval === 'rejected'
+      ? '<span class="badge bg-warning" style="font-size:11px; background:var(--cb-down-soft)!important; color:var(--cb-down)!important;">Rejected</span>'
+      : '<span class="badge bg-warning" style="font-size:11px;">Pending</span>';
+
+  const activeBadge = active
+    ? ''
+    : '<span class="badge bg-navy-lighter" style="font-size:11px;">Inactive</span>';
+
+  return `<div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+    ${elig.badgeHtml}
+    <div style="display:flex; gap:4px; flex-wrap:wrap;">${approvalBadge}${activeBadge}</div>
+  </div>`;
+}
+
+function renderDonorsTable(donors) {
+  const tbody = document.getElementById('donorsTableBody');
+  const selectAllEl = document.getElementById('selectAllDonors');
+  if (!tbody) return;
+  if (selectAllEl) selectAllEl.checked = false;
+
+  if (donors.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center; padding:2.5rem; color:var(--cb-muted);">
+          <i class="fas fa-info-circle me-2" aria-hidden="true"></i>No donor records found matching your filters.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  const writable = canWrite();
+  const deletable = canDeleteOrManageTeam();
+
+  tbody.innerHTML = donors.map(d => {
+    const checked = selectedDonorIds.has(Number(d.id)) ? 'checked' : '';
+    const phoneDisplay = escapeHtml(d.contact_number || '');
+    const phoneCell = d._masked
+      ? `<span>${phoneDisplay}</span>`
+      : `<a href="tel:${phoneDisplay}"><i class="fas fa-phone me-1" aria-hidden="true"></i>${phoneDisplay}</a>`;
+
+    return `
+      <tr>
+        <td>
+          ${writable ? `<input type="checkbox" class="row-select-cb" data-id="${d.id}" ${checked} aria-label="Select ${escapeHtml(d.name)}">` : ''}
+        </td>
+        <td>
+          <strong>${escapeHtml(d.name)}</strong>
+          ${d.city ? `<br><small class="cb-faint">${escapeHtml(d.city)}</small>` : ''}
+        </td>
+        <td><span class="blood-badge">${escapeHtml(d.blood_group)}</span></td>
+        <td><code>${escapeHtml(d.register_number)}</code></td>
+        <td>${escapeHtml(d.department)}</td>
+        <td>${phoneCell}</td>
+        <td>${renderStatusBadges(d)}</td>
+        <td>
+          <div style="display:flex; gap:6px; flex-wrap:nowrap; align-items:center;">
+            <button type="button" data-action="view" data-id="${d.id}" class="btn btn-sm btn-outline-red" style="padding:0.35rem 0.75rem;" title="View Full Profile">
+              <i class="fas fa-eye" aria-hidden="true"></i> View
+            </button>
+            ${writable ? `
+              <button type="button" data-action="edit" data-id="${d.id}" class="btn btn-sm btn-secondary" style="padding:0.35rem 0.75rem;" title="Edit Donor">
+                <i class="fas fa-edit" aria-hidden="true"></i> Edit
+              </button>
+            ` : ''}
+            ${deletable ? `
+              <button type="button" data-action="delete" data-id="${d.id}" data-name="${escapeHtml(d.name)}" class="btn btn-sm btn-danger" style="padding:0.35rem 0.75rem;" title="Archive Donor">
+                <i class="fas fa-trash" aria-hidden="true"></i> Delete
+              </button>
+            ` : ''}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  updateBulkBar();
+}
+
+function updateBulkBar() {
+  const bar = document.getElementById('bulkActionBar');
+  const countEl = document.getElementById('bulkSelectedCount');
+  if (!bar || !countEl) return;
+  if (!canWrite() || selectedDonorIds.size === 0) {
+    bar.style.display = 'none';
+    return;
+  }
+  bar.style.display = 'flex';
+  countEl.textContent = `${selectedDonorIds.size} ${selectedDonorIds.size === 1 ? 'donor' : 'donors'} selected`;
+}
+
+async function handleBulkActionClick() {
+  const action = document.getElementById('bulkActionSelect')?.value;
+  if (!action) {
+    showToast('Select a bulk action first.', 'error');
+    return;
+  }
+  const ids = Array.from(selectedDonorIds);
+  if (ids.length === 0) return;
+
+  const actionLabels = {
+    approve: 'Approve',
+    reject: 'Reject',
+    activate: 'Activate',
+    deactivate: 'Deactivate',
+    soft_delete: 'Soft Delete (Archive)'
+  };
+
+  showModal({
+    title: `Confirm Bulk Action`,
+    body: `<p>Apply <strong>${escapeHtml(actionLabels[action] || action)}</strong> to <strong>${ids.length}</strong> selected donor(s)?</p>`,
+    footerButtons: [
+      {
+        text: `Yes, ${escapeHtml(actionLabels[action] || action)}`,
+        class: action === 'soft_delete' || action === 'reject' ? 'btn-danger' : 'btn-soft-red',
+        onClick: async (close) => {
+          try {
+            const res = await apiFetch('/api/admin/donors/bulk', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ids, action })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+              showToast(data.message, 'success');
+              selectedDonorIds.clear();
+              document.getElementById('bulkActionSelect').value = '';
+              updateBulkBar();
+              close();
+              loadDonors(currentPage);
+              window.refreshAdminOverview?.();
+            } else {
+              showToast(data.message || 'Bulk action failed.', 'error');
+            }
+          } catch (err) {
+            showToast('Network error executing bulk action.', 'error');
+          }
+        }
+      },
+      { text: 'Cancel', class: 'btn-secondary', onClick: (close) => close() }
+    ]
+  });
+}
+
+function renderPagination(page, totalPages, totalCount) {
+  const curPage = parseInt(page, 10) || 1;
+  const totPages = Math.max(1, parseInt(totalPages, 10) || 1);
+  const totCount = parseInt(totalCount, 10) || 0;
+  currentPage = curPage;
+  currentTotalPages = totPages;
+
+  const paginationEl = document.getElementById('adminPagination');
+  if (!paginationEl) return;
+
+  const prevPage = curPage - 1;
+  const nextPage = curPage + 1;
+  let pageButtonsHtml = '';
+  const maxVisible = 5;
+  let startP = Math.max(1, curPage - Math.floor(maxVisible / 2));
+  let endP = Math.min(totPages, startP + maxVisible - 1);
+  if (endP - startP + 1 < maxVisible) startP = Math.max(1, endP - maxVisible + 1);
+
+  if (startP > 1) {
+    pageButtonsHtml += `<button type="button" data-page="1" class="btn btn-sm btn-outline-red">1</button>`;
+    if (startP > 2) pageButtonsHtml += `<span style="align-self:center; color:var(--cb-muted); font-size:0.85rem;">...</span>`;
+  }
+  for (let i = startP; i <= endP; i++) {
+    const isCurrent = i === curPage;
+    const btnStyle = isCurrent ? 'background:var(--cb-pill); color:var(--cb-on-pill); box-shadow:none;' : '';
+    const btnClass = isCurrent ? 'btn btn-sm' : 'btn btn-sm btn-outline-red';
+    pageButtonsHtml += `<button type="button" data-page="${i}" class="${btnClass}" style="${btnStyle}">${i}</button>`;
+  }
+  if (endP < totPages) {
+    if (endP < totPages - 1) pageButtonsHtml += `<span style="align-self:center; color:var(--cb-muted); font-size:0.85rem;">...</span>`;
+    pageButtonsHtml += `<button type="button" data-page="${totPages}" class="btn btn-sm btn-outline-red">${totPages}</button>`;
+  }
+
+  paginationEl.innerHTML = `
+    <div style="font-size:0.88rem; color:var(--cb-muted);">
+      Showing Page <strong>${curPage}</strong> of <strong>${totPages}</strong> (${totCount} Total Registered Donors)
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+      <button type="button" data-page="${prevPage}" class="btn btn-sm btn-outline-red" ${curPage <= 1 ? 'disabled' : ''}>&larr; Previous</button>
+      ${pageButtonsHtml}
+      <button type="button" data-page="${nextPage}" class="btn btn-sm btn-outline-red" ${curPage >= totPages ? 'disabled' : ''}>Next &rarr;</button>
+    </div>
+  `;
+}
+
+async function viewDonorDetails(id) {
+  try {
+    const res = await fetch(`/api/admin/donors/${id}`, { credentials: 'same-origin' });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      showToast(data.message || 'Error loading donor profile.', 'error');
+      return;
+    }
+
+    const d = data.donor;
+    const history = data.donationHistory || [];
+    const elig = getDonationEligibility(d.last_donated_date, d.gender);
+    const writable = canWrite();
+
+    const historyHtml = history.length > 0
+      ? history.map(h => `
+          <li style="display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--cb-line); font-size:13px;">
+            <div>
+              <strong>${escapeHtml(formatDate(h.donation_date))}</strong> · ${escapeHtml(h.units || 1)} unit(s)
+              ${h.location ? `<div class="cb-faint">${escapeHtml(h.location)}</div>` : ''}
+              ${h.notes ? `<div class="cb-muted">${escapeHtml(h.notes)}</div>` : ''}
+            </div>
+            <span class="cb-faint">${escapeHtml(h.recorded_by || '')}</span>
+          </li>
+        `).join('')
+      : '<p class="cb-faint" style="font-size:13px;">No donation history recorded yet.</p>';
+
+    const footerButtons = [];
+    if (writable) {
+      footerButtons.push({
+        text: '<i class="fas fa-edit me-1"></i> Edit Profile',
+        class: 'btn-soft-red',
+        onClick: () => editDonorRecord(d.id)
+      });
+    }
+    footerButtons.push({
+      text: '<i class="fas fa-arrow-left me-1"></i> Back to Directory',
+      class: 'btn-secondary',
+      onClick: (close) => close()
+    });
+
+    showModal({
+      title: `Donor Profile — ${d.name}`,
+      body: `
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          ${d._masked ? `<div class="notice-banner"><i class="fas fa-eye-slash" aria-hidden="true"></i><span>Viewer role: sensitive contact and medical details are masked.</span></div>` : ''}
+
+          <div class="cb-well" style="padding:14px; border-radius:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+            <div>
+              <h3 style="font-size:1.15rem;">${escapeHtml(d.name)}</h3>
+              <p class="cb-muted" style="font-size:0.88rem;">Register No: <strong>${escapeHtml(d.register_number)}</strong></p>
+              <div style="margin-top:6px;">${renderStatusBadges(d)}</div>
+            </div>
+            <span class="blood-badge" style="font-size:1rem; padding:0.4rem 0.9rem;">${escapeHtml(d.blood_group)}</span>
+          </div>
+
+          ${writable ? `
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              ${d.approval_status !== 'approved' ? `<button type="button" class="btn btn-sm btn-soft-red" data-status-act="approve">Approve</button>` : ''}
+              ${d.approval_status !== 'rejected' ? `<button type="button" class="btn btn-sm btn-danger" data-status-act="reject">Reject</button>` : ''}
+              <button type="button" class="btn btn-sm btn-secondary" data-active-act="${Number(d.is_active) === 0 ? '1' : '0'}">
+                ${Number(d.is_active) === 0 ? 'Activate Account' : 'Deactivate Account'}
+              </button>
+            </div>
+          ` : ''}
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.88rem;">
+            <p><strong>DOB / Gender:</strong> ${escapeHtml(d.date_of_birth || 'N/A')} · ${escapeHtml(d.gender || 'N/A')}</p>
+            <p><strong>Weight:</strong> ${d.weight_kg ? `${escapeHtml(d.weight_kg)} kg` : 'N/A'}</p>
+            <p><strong>Department:</strong> ${escapeHtml(d.department)}</p>
+            <p><strong>State / UT:</strong> ${escapeHtml(d.state_ut)}</p>
+            <p><strong>City / District:</strong> ${escapeHtml(d.city || 'N/A')} / ${escapeHtml(d.district || 'N/A')}</p>
+            <p><strong>PIN Code:</strong> ${escapeHtml(d.pin_code || 'N/A')}</p>
+            <p style="grid-column:1 / -1;"><strong>Address:</strong> ${escapeHtml(d.address || 'N/A')}</p>
+            <p><strong>Primary Phone:</strong> ${escapeHtml(d.contact_number)}</p>
+            <p><strong>Alt Phone:</strong> ${escapeHtml(d.alt_contact_number || 'N/A')}</p>
+            <p style="grid-column:1 / -1;"><strong>Email:</strong> ${escapeHtml(d.email)}</p>
+            <p style="grid-column:1 / -1;"><strong>Languages:</strong> ${escapeHtml(Array.isArray(d.languages) ? d.languages.join(', ') : d.languages)}</p>
+            <p style="grid-column:1 / -1;"><strong>Last Donated:</strong> ${escapeHtml(formatDate(d.last_donated_date))} — ${escapeHtml(elig.message)}</p>
+          </div>
+
+          <div class="cb-well" style="padding:12px; border-radius:12px; font-size:0.88rem;">
+            <strong>Health &amp; Lifestyle Screening</strong>
+            <p style="margin-top:6px;">Regular Health Problem: <strong>${d.has_health_problem ? 'Yes' : 'No'}</strong>${d.health_problem_details ? ` (${escapeHtml(d.health_problem_details)})` : ''}</p>
+            <p>Regular Medicine: <strong>${d.has_regular_medicine ? 'Yes' : 'No'}</strong>${d.medicine_details ? ` (${escapeHtml(d.medicine_details)})` : ''}</p>
+            <p>Alcohol / Substances: <strong>${d.consumes_alcohol_substance ? 'Yes' : 'No'}</strong></p>
+          </div>
+
+          <div style="border-top:1px solid var(--cb-line); padding-top:12px;">
+            <strong style="font-size:0.95rem;">Donation History</strong>
+            <ul id="sheetHistoryList" style="list-style:none; margin-top:6px;">${historyHtml}</ul>
+            ${writable ? `
+              <form id="sheetAddDonationForm" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
+                <input type="date" id="histDate" class="form-control" max="${new Date().toISOString().split('T')[0]}" required>
+                <input type="text" id="histLocation" class="form-control" placeholder="Location / Camp">
+                <button type="submit" class="btn btn-sm btn-soft-red" style="grid-column:1 / -1;">
+                  <i class="fas fa-plus" aria-hidden="true"></i> Record Donation
+                </button>
+              </form>
+            ` : ''}
+          </div>
+        </div>
+      `,
+      footerButtons
+    });
+
+    // Status action buttons inside Sheet
+    document.querySelectorAll('[data-status-act]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const nextStatus = btn.dataset.statusAct === 'approve' ? 'approved' : 'rejected';
+        const r = await apiFetch(`/api/admin/donors/${id}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ approval_status: nextStatus })
+        });
+        const resp = await r.json();
+        if (r.ok && resp.success) {
+          showToast(`Donor marked as ${nextStatus}.`, 'success');
+          loadDonors(currentPage);
+          window.refreshAdminOverview?.();
+          viewDonorDetails(id);
+        } else {
+          showToast(resp.message || 'Status update failed.', 'error');
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-active-act]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const nextActive = btn.dataset.activeAct === '1' ? 1 : 0;
+        const r = await apiFetch(`/api/admin/donors/${id}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_active: nextActive })
+        });
+        const resp = await r.json();
+        if (r.ok && resp.success) {
+          showToast(`Donor ${nextActive ? 'activated' : 'deactivated'}.`, 'success');
+          loadDonors(currentPage);
+          window.refreshAdminOverview?.();
+          viewDonorDetails(id);
+        } else {
+          showToast(resp.message || 'Update failed.', 'error');
+        }
+      });
+    });
+
+    document.getElementById('sheetAddDonationForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const donation_date = document.getElementById('histDate')?.value;
+      const location = document.getElementById('histLocation')?.value.trim();
+      if (!donation_date) {
+        showToast('Select a donation date.', 'error');
+        return;
+      }
+      const r = await apiFetch(`/api/admin/donors/${id}/history`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ donation_date, location })
+      });
+      const resp = await r.json();
+      if (r.ok && resp.success) {
+        showToast('Donation recorded in history.', 'success');
+        loadDonors(currentPage);
+        window.refreshAdminOverview?.();
+        viewDonorDetails(id);
+      } else {
+        showToast(resp.message || 'Failed to record donation.', 'error');
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    showToast('Failed to load donor details.', 'error');
+  }
+}
+
+async function editDonorRecord(id) {
+  try {
+    const res = await fetch(`/api/admin/donors/${id}`, { credentials: 'same-origin' });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      showToast(data.message || 'Error loading donor data for edit.', 'error');
+      return;
+    }
+
+    const d = data.donor;
+    const langsArr = Array.isArray(d.languages) ? d.languages : [];
+
+    showModal({
+      title: `Edit Donor — ${d.name}`,
+      body: `
+        <form id="adminEditForm" novalidate style="display:flex; flex-direction:column; gap:12px;">
+          <div id="editErrorSummary" class="notice-banner" role="alert" tabindex="-1" style="display:none;"></div>
+
+          <div class="form-group">
+            <label class="form-label" for="editName">Full Name <span class="required">*</span></label>
+            <input type="text" id="editName" class="form-control" value="${escapeHtml(d.name)}" maxlength="60" required>
+            <div id="editName-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editDob">Date of Birth <span class="required">*</span></label>
+            <input type="date" id="editDob" class="form-control" value="${escapeHtml(d.date_of_birth || '')}" required>
+            <div id="editDob-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editGender">Gender <span class="required">*</span></label>
+            <select id="editGender" class="form-select" required>
+              <option value="">-- Select Gender --</option>
+              ${['Male', 'Female', 'Other'].map(g => `<option value="${g}" ${d.gender === g ? 'selected' : ''}>${g}</option>`).join('')}
+            </select>
+            <div id="editGender-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editBloodGroup">Blood Group <span class="required">*</span></label>
+            <select id="editBloodGroup" class="form-select" required>
+              ${window.DonorSchema.ALLOWED_BLOOD_GROUPS.map(bg => `<option value="${escapeHtml(bg)}" ${d.blood_group === bg ? 'selected' : ''}>${escapeHtml(bg)}</option>`).join('')}
+            </select>
+            <div id="editBloodGroup-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editWeight">Weight (kg) <span class="required">*</span></label>
+            <input type="number" id="editWeight" class="form-control" min="30" max="250" step="0.5" value="${escapeHtml(d.weight_kg ?? '')}" required>
+            <div id="editWeight-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editDepartment">Department <span class="required">*</span></label>
+            <select id="editDepartment" class="form-select" required>
+              ${getDepts().map(dept => {
+                const clean = dept.replace(/^\d+\.\s*/, '');
+                return `<option value="${escapeHtml(clean)}" ${d.department === clean ? 'selected' : ''}>${escapeHtml(dept)}</option>`;
+              }).join('')}
+            </select>
+            <div id="editDepartment-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editRegNo">Register Number <span class="required">*</span></label>
+            <input type="text" id="editRegNo" class="form-control" value="${escapeHtml(d.register_number)}" required>
+            <div id="editRegNo-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editPhone">Mobile Number <span class="required">*</span></label>
+            <input type="tel" id="editPhone" class="form-control" value="${escapeHtml(d.contact_number)}" required>
+            <div id="editPhone-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editAltPhone">Alternative Phone</label>
+            <input type="tel" id="editAltPhone" class="form-control" value="${escapeHtml(d.alt_contact_number || '')}">
+            <div id="editAltPhone-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editEmail">Email <span class="required">*</span></label>
+            <input type="email" id="editEmail" class="form-control" value="${escapeHtml(d.email)}" required>
+            <div id="editEmail-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editAddress">Address <span class="required">*</span></label>
+            <input type="text" id="editAddress" class="form-control" value="${escapeHtml(d.address || '')}" required>
+            <div id="editAddress-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editCity">City <span class="required">*</span></label>
+            <input type="text" id="editCity" class="form-control" value="${escapeHtml(d.city || '')}" required>
+            <div id="editCity-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editDistrict">District <span class="required">*</span></label>
+            <input type="text" id="editDistrict" class="form-control" value="${escapeHtml(d.district || '')}" required>
+            <div id="editDistrict-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editState">State / UT <span class="required">*</span></label>
+            <select id="editState" class="form-select" required>
+              ${getStates().map(st => `<option value="${escapeHtml(st)}" ${d.state_ut === st ? 'selected' : ''}>${escapeHtml(st)}</option>`).join('')}
+            </select>
+            <div id="editState-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editPin">PIN Code <span class="required">*</span></label>
+            <input type="text" id="editPin" class="form-control" maxlength="6" value="${escapeHtml(d.pin_code || '')}" required>
+            <div id="editPin-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editDonatedDate">Last Donated Date</label>
+            <input type="date" id="editDonatedDate" class="form-control" max="${new Date().toISOString().split('T')[0]}" value="${escapeHtml(d.last_donated_date || '')}">
+            <div id="editDonatedDate-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Languages Known <span class="required">*</span></label>
+            <div id="editLanguagesContainer" class="language-selector">
+              ${getLangs().map(lang => `
+                <label class="checkbox-label">
+                  <input type="checkbox" name="editLanguages" value="${escapeHtml(lang)}" ${langsArr.includes(lang) ? 'checked' : ''}>
+                  <span>${escapeHtml(lang)}</span>
+                </label>
+              `).join('')}
+            </div>
+            <div id="editLanguagesContainer-error" data-error-for="languages" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+        </form>
+      `,
+      footerButtons: [
+        {
+          text: '<i class="fas fa-save me-1"></i> Save Changes',
+          class: 'btn-soft-red',
+          onClick: async (close) => {
+            const v = editValidator.validateAll({ focusFirst: true });
+            if (!v.valid) {
+              showToast('Please fix the highlighted fields before saving.', 'error');
+              return;
+            }
+            const updatePayload = {
+              ...v.normalized,
+              has_health_problem: d.has_health_problem,
+              health_problem_details: d.health_problem_details,
+              has_regular_medicine: d.has_regular_medicine,
+              medicine_details: d.medicine_details,
+              consumes_alcohol_substance: d.consumes_alcohol_substance,
+              approval_status: d.approval_status,
+              is_active: d.is_active
+            };
+
+            const updateRes = await apiFetch(`/api/admin/donors/${id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(updatePayload)
+            });
+            const updateData = await updateRes.json();
+            if (updateRes.ok && updateData.success) {
+              showToast('Donor record updated successfully!', 'success');
+              close();
+              loadDonors(currentPage);
+              window.refreshAdminOverview?.();
+            } else {
+              editValidator.applyServerErrors(updateData.errors || {}, updateData.message || 'Failed to update donor record.');
+              showToast(updateData.message || 'Failed to update donor record.', 'error');
+            }
+          }
+        },
+        { text: 'Cancel', class: 'btn-secondary', onClick: (close) => close() }
+      ]
+    });
+
+    const editForm = document.getElementById('adminEditForm');
+    const editValidator = createFormValidator(editForm, {
+      summaryEl: document.getElementById('editErrorSummary'),
+      isPublic: false,
+      getPayload: () => ({
+        name: document.getElementById('editName')?.value || '',
+        date_of_birth: document.getElementById('editDob')?.value || '',
+        gender: document.getElementById('editGender')?.value || '',
+        blood_group: document.getElementById('editBloodGroup')?.value || '',
+        weight_kg: document.getElementById('editWeight')?.value || '',
+        department: document.getElementById('editDepartment')?.value || '',
+        register_number: document.getElementById('editRegNo')?.value || '',
+        contact_number: document.getElementById('editPhone')?.value || '',
+        alt_contact_number: document.getElementById('editAltPhone')?.value || '',
+        email: document.getElementById('editEmail')?.value || '',
+        address: document.getElementById('editAddress')?.value || '',
+        city: document.getElementById('editCity')?.value || '',
+        district: document.getElementById('editDistrict')?.value || '',
+        state_ut: document.getElementById('editState')?.value || '',
+        pin_code: document.getElementById('editPin')?.value || '',
+        last_donated_date: document.getElementById('editDonatedDate')?.value || '',
+        languages: Array.from(document.querySelectorAll('input[name="editLanguages"]:checked')).map(cb => cb.value),
+        has_health_problem: !!d.has_health_problem,
+        health_problem_details: d.health_problem_details || '',
+        has_regular_medicine: !!d.has_regular_medicine,
+        medicine_details: d.medicine_details || ''
+      }),
+      fieldMap: {
+        name: '#editName',
+        date_of_birth: '#editDob',
+        gender: '#editGender',
+        blood_group: '#editBloodGroup',
+        weight_kg: '#editWeight',
+        department: '#editDepartment',
+        register_number: '#editRegNo',
+        contact_number: '#editPhone',
+        alt_contact_number: '#editAltPhone',
+        email: '#editEmail',
+        address: '#editAddress',
+        city: '#editCity',
+        district: '#editDistrict',
+        state_ut: '#editState',
+        pin_code: '#editPin',
+        last_donated_date: '#editDonatedDate',
+        languages: '#editLanguagesContainer'
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    showToast('Failed to open edit form.', 'error');
+  }
+}
+
+function confirmDeleteDonor(id, name) {
+  showModal({
+    title: 'Confirm Archive (Soft Delete)',
+    body: `
+      <div style="text-align:center; padding:1rem;">
+        <div style="font-size:2.6rem; color:var(--cb-down);"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></div>
+        <h4 style="margin-top:0.5rem;">Archive this donor record?</h4>
+        <p class="cb-muted" style="margin-top:0.5rem;">
+          Donor: <strong>${escapeHtml(name)}</strong> (ID: ${escapeHtml(id)})<br>
+          The record will be soft-deleted and hidden from directories while preserving audit history.
+        </p>
+      </div>
+    `,
+    footerButtons: [
+      {
+        text: '<i class="fas fa-trash me-1"></i> Yes, Archive Donor',
+        class: 'btn-danger',
+        onClick: async (close) => {
+          try {
+            const res = await apiFetch(`/api/admin/donors/${id}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (res.ok && data.success) {
+              showToast('Donor record archived.', 'success');
+              close();
+              loadDonors(currentPage);
+              window.refreshAdminOverview?.();
+            } else {
+              showToast(data.message || 'Failed to archive record.', 'error');
+            }
+          } catch (e) {
+            showToast('Network error while archiving.', 'error');
+          }
+        }
+      },
+      { text: 'Cancel', class: 'btn-secondary', onClick: (close) => close() }
+    ]
+  });
 }
 
 function populateAdminFilterDropdowns() {
@@ -466,772 +1052,278 @@ function populateAdminFilterDropdowns() {
   }
 }
 
-function populateInlineAddDonorDropdowns() {
-  const inlineDept = document.getElementById('inlineAddDept');
-  if (inlineDept) {
-    inlineDept.innerHTML = '<option value="">-- Select Department --</option>';
+function populateTabAddDonorDropdowns() {
+  const tabDept = document.getElementById('tabAddDept');
+  if (tabDept) {
+    tabDept.innerHTML = '<option value="">-- Select Department --</option>';
     getDepts().forEach(dept => {
       const cleanDept = dept.replace(/^\d+\.\s*/, '');
       const opt = document.createElement('option');
       opt.value = cleanDept;
       opt.textContent = dept;
-      inlineDept.appendChild(opt);
+      tabDept.appendChild(opt);
     });
   }
 
-  const inlineState = document.getElementById('inlineAddState');
-  if (inlineState) {
-    inlineState.innerHTML = '<option value="">-- Select State / UT --</option>';
+  const tabState = document.getElementById('tabAddState');
+  if (tabState) {
+    tabState.innerHTML = '<option value="">-- Select State / UT --</option>';
     getStates().forEach(state => {
       const opt = document.createElement('option');
       opt.value = state;
       opt.textContent = state;
-      inlineState.appendChild(opt);
+      tabState.appendChild(opt);
     });
   }
 
-  const langContainer = document.getElementById('inlineAddLanguagesContainer');
-  if (langContainer) {
-    langContainer.innerHTML = '';
+  const tabLang = document.getElementById('tabAddLanguagesContainer');
+  if (tabLang) {
+    tabLang.innerHTML = '';
     getLangs().forEach(lang => {
       const label = document.createElement('label');
       label.className = 'checkbox-label';
-      label.style.fontSize = '0.85rem';
-      label.innerHTML = `
-        <input type="checkbox" name="inlineLanguages" value="${lang}">
-        <span>${lang}</span>
-      `;
-      langContainer.appendChild(label);
+      label.innerHTML = `<input type="checkbox" name="tabAddLanguages" value="${escapeHtml(lang)}"><span>${escapeHtml(lang)}</span>`;
+      tabLang.appendChild(label);
     });
   }
 
-  const dateInput = document.getElementById('inlineAddDonatedDate');
-  if (dateInput) {
-    dateInput.setAttribute('max', new Date().toISOString().split('T')[0]);
-  }
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('tabAddDonatedDate')?.setAttribute('max', today);
+  document.getElementById('tabAddDob')?.setAttribute('max', today);
 }
 
-function toggleAddDonorForm(show) {
-  const inlineCard = document.getElementById('inlineAddDonorCard');
-  if (!inlineCard) return;
-
-  if (show === undefined) {
-    show = inlineCard.style.display === 'none';
-  }
-
-  if (show) {
-    inlineCard.style.display = 'block';
-    inlineCard.scrollIntoView({ behavior: 'smooth' });
-  } else {
-    inlineCard.style.display = 'none';
-    const form = document.getElementById('inlineAddDonorForm');
-    if (form) form.reset();
-  }
-}
-
-async function loadDonors(page = 1) {
-  const pageNum = parseInt(page, 10) || 1;
-  currentPage = pageNum;
-  const tbody = document.getElementById('donorsTableBody');
-  if (!tbody) return;
-
-  tbody.innerHTML = `
-    <tr>
-      <td colspan="7" style="text-align:center; padding:3rem 1rem;">
-        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;">
-          <svg class="custom-spinner" viewBox="25 25 50 50">
-            <circle r="20" cy="50" cx="50"></circle>
-          </svg>
-          <span style="font-weight:600; color:var(--text-muted); font-size:0.95rem;">Loading donor records...</span>
-        </div>
-      </td>
-    </tr>
-  `;
-
-  const params = new URLSearchParams({
-    page: pageNum,
-    limit: 10,
-    _t: Date.now(),
-    search: document.getElementById('adminSearchInput')?.value.trim() || '',
-    blood_group: document.getElementById('adminFilterBloodGroup')?.value || '',
-    department: document.getElementById('adminFilterDept')?.value || '',
-    state_ut: document.getElementById('adminFilterState')?.value || '',
-    language: document.getElementById('adminFilterLanguage')?.value.trim() || '',
-    last_donated_start: document.getElementById('adminFilterDateStart')?.value || '',
-    last_donated_end: document.getElementById('adminFilterDateEnd')?.value || '',
-    has_health_problem: document.getElementById('adminFilterHealth')?.value || '',
-    has_regular_medicine: document.getElementById('adminFilterMedicine')?.value || '',
-    consumes_alcohol_substance: document.getElementById('adminFilterSubstance')?.value || ''
-  });
-
-  try {
-    const res = await fetch(`/api/admin/donors?${params.toString()}`);
-    if (res.status === 401 || res.status === 404) {
-      window.location.href = '/404';
-      return;
-    }
-    const data = await res.json();
-
-    if (res.ok && data.success) {
-      renderDonorsTable(data.donors || []);
-      renderPagination(data.page || 1, data.totalPages || 1, data.totalCount || 0);
-    } else {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--primary-red); padding:2rem;">${data.message || 'Failed to load donors.'}</td></tr>`;
-    }
-  } catch (err) {
-    console.error('Error loading donors:', err);
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--primary-red); padding:2rem;">Network error loading records. Please refresh the page.</td></tr>';
-  }
-}
-
-function escapeJsString(str) {
-  if (!str) return '';
-  return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
-}
-
-function renderDonorsTable(donors) {
-  const tbody = document.getElementById('donorsTableBody');
-  if (!tbody) return;
-
-  if (donors.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:2.5rem; color:var(--text-muted);"><i class="fas fa-info-circle me-2"></i> No donor records found matching your filters.</td></tr>';
-    return;
-  }
-
-  tbody.innerHTML = donors.map(d => {
-    const eligibility = getDonationEligibility(d.last_donated_date);
-
-    return `
-    <tr>
-      <td><strong>${d.name || ''}</strong></td>
-      <td><span class="blood-badge">${d.blood_group || ''}</span></td>
-      <td><code>${d.register_number || ''}</code></td>
-      <td>${d.department || ''}</td>
-      <td><a href="tel:${d.contact_number || ''}"><i class="fas fa-phone me-1"></i> ${d.contact_number || ''}</a></td>
-      <td>${eligibility.badgeHtml}</td>
-      <td>
-        <div style="display:flex; gap:6px; flex-nowrap:nowrap; align-items:center;">
-          <button type="button" data-action="view" data-id="${d.id}" class="btn btn-sm btn-outline-red" style="padding:0.35rem 0.75rem; white-space:nowrap;" title="View Full Profile"><i class="fas fa-eye me-1"></i> View</button>
-          <button type="button" data-action="edit" data-id="${d.id}" class="btn btn-sm btn-secondary" style="padding:0.35rem 0.75rem; white-space:nowrap;" title="Edit Donor"><i class="fas fa-edit me-1"></i> Edit</button>
-          <button type="button" data-action="delete" data-id="${d.id}" data-name="${escapeJsString(d.name)}" class="btn btn-sm btn-danger" style="padding:0.35rem 0.75rem; white-space:nowrap;" title="Delete Donor"><i class="fas fa-trash me-1"></i> Delete</button>
-        </div>
-      </td>
-    </tr>
-  `}).join('');
-}
-
-function renderPagination(page, totalPages, totalCount) {
-  const curPage = parseInt(page, 10) || 1;
-  const totPages = Math.max(1, parseInt(totalPages, 10) || 1);
-  const totCount = parseInt(totalCount, 10) || 0;
-
-  currentPage = curPage;
-  currentTotalPages = totPages;
-
-  const paginationEl = document.getElementById('adminPagination');
-  if (!paginationEl) return;
-
-  const prevPage = curPage - 1;
-  const nextPage = curPage + 1;
-
-  const prevDisabled = curPage <= 1 ? 'disabled' : '';
-  const nextDisabled = curPage >= totPages ? 'disabled' : '';
-
-  // Generate numbered page buttons (e.g. 1, 2, 3...)
-  let pageButtonsHtml = '';
-  const maxVisible = 5;
-  let startP = Math.max(1, curPage - Math.floor(maxVisible / 2));
-  let endP = Math.min(totPages, startP + maxVisible - 1);
-
-  if (endP - startP + 1 < maxVisible) {
-    startP = Math.max(1, endP - maxVisible + 1);
-  }
-
-  if (startP > 1) {
-    pageButtonsHtml += `<button type="button" data-page="1" class="btn btn-sm btn-outline-red">1</button>`;
-    if (startP > 2) pageButtonsHtml += `<span style="align-self:center; color:var(--text-muted); font-size:0.85rem;">...</span>`;
-  }
-
-  for (let i = startP; i <= endP; i++) {
-    const isCurrent = i === curPage;
-    const btnStyle = isCurrent ? 'background:var(--cb-pill); color:var(--cb-on-pill); box-shadow:none;' : '';
-    const btnClass = isCurrent ? 'btn btn-sm' : 'btn btn-sm btn-outline-red';
-    pageButtonsHtml += `<button type="button" data-page="${i}" class="${btnClass}" style="${btnStyle}">${i}</button>`;
-  }
-
-  if (endP < totPages) {
-    if (endP < totPages - 1) pageButtonsHtml += `<span style="align-self:center; color:var(--text-muted); font-size:0.85rem;">...</span>`;
-    pageButtonsHtml += `<button type="button" data-page="${totPages}" class="btn btn-sm btn-outline-red">${totPages}</button>`;
-  }
-
-  paginationEl.innerHTML = `
-    <div style="font-size:0.88rem; color:var(--text-muted);">
-      Showing Page <strong>${curPage}</strong> of <strong>${totPages}</strong> (${totCount} Total Registered Donors)
-    </div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-      <button type="button" data-page="${prevPage}" class="btn btn-sm btn-outline-red" ${prevDisabled}>&larr; Previous</button>
-      ${pageButtonsHtml}
-      <button type="button" data-page="${nextPage}" class="btn btn-sm btn-outline-red" ${nextDisabled}>Next &rarr;</button>
-    </div>
-  `;
-}
-
-// View Full Donor Profile (including health/substance info)
-async function viewDonorDetails(id) {
-  try {
-    const res = await fetch(`/api/admin/donors/${id}`);
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      showToast('Error loading donor profile.', 'error');
-      return;
-    }
-
-    const d = data.donor;
-    showModal({
-      title: `Donor Profile — ${d.name}`,
-      body: `
-        <div style="display:flex; flex-direction:column; gap:12px;">
-          <div style="background:var(--primary-red-light); padding:1rem; border-radius:12px; display:flex; justify-content:space-between; align-items:center;">
-            <div>
-              <h3 style="color:var(--primary-red); font-size:1.3rem;">${d.name}</h3>
-              <p style="font-size:0.9rem;">Register Number: <strong>${d.register_number}</strong></p>
-            </div>
-            <span class="blood-badge" style="font-size:1.1rem; padding:0.4rem 1rem;">${d.blood_group}</span>
-          </div>
-
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:0.9rem;">
-            <p><strong>Department:</strong> ${d.department}</p>
-            <p><strong>State / UT:</strong> ${d.state_ut}</p>
-            <p><strong>Primary Phone:</strong> ${d.contact_number}</p>
-            <p><strong>Alt Phone:</strong> ${d.alt_contact_number || 'N/A'}</p>
-            <p><strong>Email:</strong> ${d.email}</p>
-            <p><strong>Last Donated Date:</strong> ${formatDate(d.last_donated_date)}</p>
-            <p><strong>Languages Known:</strong> ${Array.isArray(d.languages) ? d.languages.join(', ') : d.languages}</p>
-            <p><strong>Registered Date:</strong> ${formatDate(d.created_at)}</p>
-          </div>
-
-          <hr style="border:none; border-top:1px solid var(--border-color); margin:8px 0;">
-
-          <h4 style="color:var(--primary-red); font-size:1.1rem;"><i class="fas fa-user-shield me-2"></i> Sensitive Health & Lifestyle Information</h4>
-          <div style="background:var(--bg-subtle); padding:1rem; border-radius:10px; font-size:0.9rem; display:flex; flex-direction:column; gap:8px;">
-            <p><strong>Regular Health Problem:</strong> ${d.has_health_problem ? '<span style="color:#EF4444; font-weight:bold;">Yes</span> — ' + (d.health_problem_details || 'No details provided') : '<span style="color:#10B981; font-weight:bold;">No</span>'}</p>
-            <p><strong>Taking Regular Medicine:</strong> ${d.has_regular_medicine ? '<span style="color:#EF4444; font-weight:bold;">Yes</span> — ' + (d.medicine_details || 'No details provided') : '<span style="color:#10B981; font-weight:bold;">No</span>'}</p>
-            <p><strong>Alcohol / Substance Consumption:</strong> ${d.consumes_alcohol_substance ? '<span style="color:#EF4444; font-weight:bold;">Yes</span>' : '<span style="color:#10B981; font-weight:bold;">No</span>'}</p>
-          </div>
-        </div>
-      `,
-      footerButtons: [
-        {
-          text: '<i class="fas fa-edit me-1"></i> Edit Profile',
-          class: 'btn-soft-red',
-          onClick: (close) => { close(); editDonorRecord(id); }
-        },
-        { text: '<i class="fas fa-arrow-left me-1"></i> Back to Directory', class: 'btn-secondary', onClick: (close) => close() }
-      ]
-    });
-  } catch (err) {
-    console.error(err);
-    showToast('Failed to view donor profile.', 'error');
-  }
-}
-
-// Admin Add Donor Modal & Inline Trigger
-function openAddDonorModal() {
-  showModal({
-    title: '➕ Add New Donor Record',
-    body: `
-      <form id="adminAddForm" style="display:flex; flex-direction:column; gap:12px; max-height:70vh; overflow-y:auto; padding-right:6px;">
-        <div class="form-group">
-          <label class="form-label">Full Name <span style="color:var(--primary-red);">*</span></label>
-          <input type="text" id="addName" class="form-control" placeholder="Enter your Name" required>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Blood Group <span style="color:var(--primary-red);">*</span></label>
-          <select id="addBloodGroup" class="form-select" required>
-            <option value="">-- Select Blood Group --</option>
-            ${['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Bombay Blood Group (hh)', 'Rh-null (Rare)'].map(bg => `<option value="${bg}">${bg}</option>`).join('')}
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Department / Programme <span style="color:var(--primary-red);">*</span></label>
-          <select id="addDepartment" class="form-select" required>
-            <option value="">-- Select Department --</option>
-            ${PU_DEPARTMENTS.map(dept => {
-              const clean = dept.replace(/^\d+\.\s*/, '');
-              return `<option value="${clean}">${dept}</option>`;
-            }).join('')}
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">University Register Number <span style="color:var(--primary-red);">*</span></label>
-          <input type="text" id="addRegNo" class="form-control" placeholder="e.g. 25MCA00PY0085" required>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Contact Number <span style="color:var(--primary-red);">*</span></label>
-          <input type="tel" id="addPhone" class="form-control" placeholder="10-digit Indian Mobile" required>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Alternative Contact Number</label>
-          <input type="tel" id="addAltPhone" class="form-control" placeholder="Optional 10-digit Mobile">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Email Address <span style="color:var(--primary-red);">*</span></label>
-          <input type="email" id="addEmail" class="form-control" placeholder="e.g. name@pondiuni.edu.in" required>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">State / Union Territory <span style="color:var(--primary-red);">*</span></label>
-          <select id="addState" class="form-select" required>
-            <option value="">-- Select State --</option>
-            ${INDIAN_STATES_UTS.map(st => `<option value="${st}">${st}</option>`).join('')}
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Last Donated Date</label>
-          <input type="date" id="addDonatedDate" class="form-control" max="${new Date().toISOString().split('T')[0]}">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Languages Known <span style="color:var(--primary-red);">*</span></label>
-          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:6px; background:var(--bg-subtle); padding:8px; border-radius:8px; max-height:140px; overflow-y:auto;">
-            ${CONSTITUTIONAL_LANGUAGES.map(lang => `
-              <label class="checkbox-label" style="font-size:0.85rem;">
-                <input type="checkbox" name="addLanguages" value="${lang}">
-                <span>${lang}</span>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Regular Health Problem?</label>
-          <select id="addHasHealth" class="form-select">
-            <option value="0">No</option>
-            <option value="1">Yes</option>
-          </select>
-          <div id="addHealthDetailsBox" style="display:none; margin-top:6px;">
-            <input type="text" id="addHealthDetails" class="form-control" placeholder="Specify health problem...">
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Taking Regular Medicine?</label>
-          <select id="addHasMedicine" class="form-select">
-            <option value="0">No</option>
-            <option value="1">Yes</option>
-          </select>
-          <div id="addMedicineDetailsBox" style="display:none; margin-top:6px;">
-            <input type="text" id="addMedicineDetails" class="form-control" placeholder="Specify medicine...">
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Consumes Alcohol / Substances?</label>
-          <select id="addSubstance" class="form-select">
-            <option value="0">No</option>
-            <option value="1">Yes</option>
-          </select>
-        </div>
-      </form>
-    `,
-    footerButtons: [
-      {
-        text: '<i class="fas fa-check-circle me-1"></i> Save & Add Donor',
-        class: 'btn-soft-red',
-        onClick: async (close) => {
-          const name = document.getElementById('addName').value.trim();
-          const blood_group = document.getElementById('addBloodGroup').value;
-          const department = document.getElementById('addDepartment').value;
-          const register_number = document.getElementById('addRegNo').value.trim();
-          const contact_number = document.getElementById('addPhone').value.trim();
-          const alt_contact_number = document.getElementById('addAltPhone').value.trim();
-          const email = document.getElementById('addEmail').value.trim();
-          const state_ut = document.getElementById('addState').value;
-          const last_donated_date = document.getElementById('addDonatedDate').value || null;
-
-          const langBoxes = document.querySelectorAll('input[name="addLanguages"]:checked');
-          const languages = Array.from(langBoxes).map(cb => cb.value);
-
-          if (!name) {
-            showToast('Please enter the Full Name.', 'error');
-            return;
-          }
-          if (!blood_group) {
-            showToast('Please select a Blood Group.', 'error');
-            return;
-          }
-          if (!department) {
-            showToast('Please select a Department.', 'error');
-            return;
-          }
-          if (!register_number) {
-            showToast('Please enter the University Register Number.', 'error');
-            return;
-          }
-
-          const phoneRegex = /^[6-9]\d{9}$/;
-          if (!contact_number || !phoneRegex.test(contact_number)) {
-            showToast('Please enter a valid 10-digit Indian contact number.', 'error');
-            return;
-          }
-
-          if (alt_contact_number && !phoneRegex.test(alt_contact_number)) {
-            showToast('Alternative contact number must be a valid 10-digit Indian mobile number.', 'error');
-            return;
-          }
-
-          const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-          if (!email || !emailRegex.test(email)) {
-            showToast('Please enter a valid Email Address.', 'error');
-            return;
-          }
-
-          if (!state_ut) {
-            showToast('Please select a State / Union Territory.', 'error');
-            return;
-          }
-
-          if (languages.length === 0) {
-            showToast('Please select at least one language known.', 'error');
-            return;
-          }
-
-          const has_health_problem = document.getElementById('addHasHealth').value === '1';
-          const health_problem_details = has_health_problem ? document.getElementById('addHealthDetails').value.trim() : null;
-          if (has_health_problem && !health_problem_details) {
-            showToast('Please specify details for the regular health problem.', 'error');
-            return;
-          }
-
-          const has_regular_medicine = document.getElementById('addHasMedicine').value === '1';
-          const medicine_details = has_regular_medicine ? document.getElementById('addMedicineDetails').value.trim() : null;
-          if (has_regular_medicine && !medicine_details) {
-            showToast('Please specify details for regular medicine taken.', 'error');
-            return;
-          }
-
-          const consumes_alcohol_substance = document.getElementById('addSubstance').value === '1';
-
-          const payload = {
-            name,
-            blood_group,
-            department,
-            register_number,
-            contact_number,
-            alt_contact_number: alt_contact_number || null,
-            email,
-            state_ut,
-            last_donated_date,
-            languages,
-            has_health_problem,
-            health_problem_details,
-            has_regular_medicine,
-            medicine_details,
-            consumes_alcohol_substance,
-            declaration_agreed: true
-          };
-
-          try {
-            const res = await fetch('/api/admin/donors', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-
-            const data = await res.json();
-            if (res.ok && data.success) {
-              showToast('New donor added successfully!', 'success');
-              close();
-              toggleAddDonorForm(false);
-              loadDonors(1);
-              if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
-            } else {
-              showToast(data.message || 'Failed to add new donor.', 'error');
-            }
-          } catch (err) {
-            console.error(err);
-            showToast('Network error creating donor record.', 'error');
-          }
-        }
-      },
-      { text: 'Cancel', class: 'btn-secondary', onClick: (close) => close() }
-    ]
-  });
-
-  document.getElementById('adminAddForm')?.addEventListener('submit', (e) => e.preventDefault());
-  document.getElementById('addHasHealth')?.addEventListener('change', (e) => {
-    const box = document.getElementById('addHealthDetailsBox');
-    if (box) box.style.display = e.target.value === '1' ? 'block' : 'none';
-  });
-  document.getElementById('addHasMedicine')?.addEventListener('change', (e) => {
-    const box = document.getElementById('addMedicineDetailsBox');
-    if (box) box.style.display = e.target.value === '1' ? 'block' : 'none';
-  });
-}
-
-async function handleInlineAddDonorSubmit(e) {
-  e.preventDefault();
-
-  const name = document.getElementById('inlineAddName').value.trim();
-  const blood_group = document.getElementById('inlineAddBloodGroup').value;
-  const department = document.getElementById('inlineAddDept').value;
-  const register_number = document.getElementById('inlineAddRegNo').value.trim();
-  const contact_number = document.getElementById('inlineAddPhone').value.trim();
-  const alt_contact_number = document.getElementById('inlineAddAltPhone').value.trim();
-  const email = document.getElementById('inlineAddEmail').value.trim();
-  const state_ut = document.getElementById('inlineAddState').value;
-  const last_donated_date = document.getElementById('inlineAddDonatedDate').value || null;
-
-  const langBoxes = document.querySelectorAll('input[name="inlineLanguages"]:checked');
-  const languages = Array.from(langBoxes).map(cb => cb.value);
-
-  if (!name || !blood_group || !department || !register_number || !contact_number || !email || !state_ut) {
-    showToast('Please complete all required fields.', 'error');
-    return;
-  }
-
-  const phoneRegex = /^[6-9]\d{9}$/;
-  if (!phoneRegex.test(contact_number)) {
-    showToast('Please enter a valid 10-digit Indian contact number.', 'error');
-    return;
-  }
-
-  if (alt_contact_number && !phoneRegex.test(alt_contact_number)) {
-    showToast('Alternative contact number must be a valid 10-digit Indian mobile number.', 'error');
-    return;
-  }
-
-  if (languages.length === 0) {
-    showToast('Please select at least one language known.', 'error');
-    return;
-  }
-
-  const has_health_problem = document.getElementById('inlineAddHasHealth').value === '1';
-  const health_problem_details = has_health_problem ? document.getElementById('inlineAddHealthDetails').value.trim() : null;
-  if (has_health_problem && !health_problem_details) {
-    showToast('Please specify details for the regular health problem.', 'error');
-    return;
-  }
-
-  const has_regular_medicine = document.getElementById('inlineAddHasMedicine').value === '1';
-  const medicine_details = has_regular_medicine ? document.getElementById('inlineAddMedicineDetails').value.trim() : null;
-  if (has_regular_medicine && !medicine_details) {
-    showToast('Please specify details for regular medicine taken.', 'error');
-    return;
-  }
-
-  const consumes_alcohol_substance = document.getElementById('inlineAddSubstance').value === '1';
-
-  const payload = {
-    name,
-    blood_group,
-    department,
-    register_number,
-    contact_number,
-    alt_contact_number: alt_contact_number || null,
-    email,
-    state_ut,
-    last_donated_date,
-    languages,
-    has_health_problem,
-    health_problem_details,
-    has_regular_medicine,
-    medicine_details,
-    consumes_alcohol_substance,
-    declaration_agreed: true
+function collectTabAddPayload() {
+  const hasHealth = document.getElementById('tabAddHasHealth')?.value === '1';
+  const hasMed = document.getElementById('tabAddHasMedicine')?.value === '1';
+  return {
+    name: document.getElementById('tabAddName')?.value || '',
+    date_of_birth: document.getElementById('tabAddDob')?.value || '',
+    gender: document.getElementById('tabAddGender')?.value || '',
+    blood_group: document.getElementById('tabAddBloodGroup')?.value || '',
+    weight_kg: document.getElementById('tabAddWeight')?.value || '',
+    register_number: document.getElementById('tabAddRegNo')?.value || '',
+    department: document.getElementById('tabAddDept')?.value || '',
+    last_donated_date: document.getElementById('tabAddDonatedDate')?.value || '',
+    contact_number: document.getElementById('tabAddPhone')?.value || '',
+    alt_contact_number: document.getElementById('tabAddAltPhone')?.value || '',
+    email: document.getElementById('tabAddEmail')?.value || '',
+    address: document.getElementById('tabAddAddress')?.value || '',
+    city: document.getElementById('tabAddCity')?.value || '',
+    district: document.getElementById('tabAddDistrict')?.value || '',
+    state_ut: document.getElementById('tabAddState')?.value || '',
+    pin_code: document.getElementById('tabAddPin')?.value || '',
+    languages: Array.from(document.querySelectorAll('input[name="tabAddLanguages"]:checked')).map(cb => cb.value),
+    has_health_problem: hasHealth,
+    health_problem_details: hasHealth ? (document.getElementById('tabAddHealthDetails')?.value || '') : '',
+    has_regular_medicine: hasMed,
+    medicine_details: hasMed ? (document.getElementById('tabAddMedicineDetails')?.value || '') : '',
+    consumes_alcohol_substance: document.getElementById('tabAddSubstance')?.value === '1'
   };
+}
 
+function initTabAddValidator() {
+  const form = document.getElementById('adminTabAddDonorForm');
+  if (!form || !window.createFormValidator) return;
+  tabAddValidator = createFormValidator(form, {
+    summaryEl: document.getElementById('tabAddErrorSummary'),
+    isPublic: false,
+    getPayload: collectTabAddPayload,
+    fieldMap: {
+      name: '#tabAddName',
+      date_of_birth: '#tabAddDob',
+      gender: '#tabAddGender',
+      blood_group: '#tabAddBloodGroup',
+      weight_kg: '#tabAddWeight',
+      register_number: '#tabAddRegNo',
+      department: '#tabAddDept',
+      last_donated_date: '#tabAddDonatedDate',
+      contact_number: '#tabAddPhone',
+      alt_contact_number: '#tabAddAltPhone',
+      email: '#tabAddEmail',
+      address: '#tabAddAddress',
+      city: '#tabAddCity',
+      district: '#tabAddDistrict',
+      state_ut: '#tabAddState',
+      pin_code: '#tabAddPin',
+      languages: '#tabAddLanguagesContainer',
+      health_problem_details: '#tabAddHealthDetails',
+      medicine_details: '#tabAddMedicineDetails'
+    }
+  });
+}
+
+let isTabSubmitting = false;
+async function handleTabAddDonorSubmit(e) {
+  e.preventDefault();
+  if (isTabSubmitting) return;
+
+  const v = tabAddValidator ? tabAddValidator.validateAll({ focusFirst: true }) : window.DonorSchema.validateDonor(collectTabAddPayload(), { isPublic: false });
+  if (!v.valid) {
+    showToast('Please fix the highlighted errors.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('tabAddSubmitBtn');
+  const originalHtml = btn.innerHTML;
   try {
-    const res = await fetch('/api/admin/donors', {
+    isTabSubmitting = true;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Saving...';
+
+    const res = await apiFetch('/api/admin/donors', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(v.normalized)
     });
-
     const data = await res.json();
     if (res.ok && data.success) {
-      showToast('New donor added successfully!', 'success');
-      toggleAddDonorForm(false);
+      showToast('New donor record registered successfully!', 'success');
+      document.getElementById('adminTabAddDonorForm').reset();
+      tabAddValidator?.resetValidation();
+      document.getElementById('tabHealthDetailsBox').style.display = 'none';
+      document.getElementById('tabMedicineDetailsBox').style.display = 'none';
+      switchAdminTab('directory');
       loadDonors(1);
-      if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
+      window.refreshAdminOverview?.();
     } else {
+      tabAddValidator?.applyServerErrors(data.errors || {}, data.message || 'Failed to add new donor.');
       showToast(data.message || 'Failed to add new donor.', 'error');
     }
   } catch (err) {
     console.error(err);
     showToast('Network error creating donor record.', 'error');
+  } finally {
+    isTabSubmitting = false;
+    btn.disabled = false;
+    btn.innerHTML = originalHtml;
   }
 }
 
-// Edit Donor Record Modal
-async function editDonorRecord(id) {
+async function loadAuditLogs(page = 1) {
+  const pageNum = parseInt(page, 10) || 1;
+  const tbody = document.getElementById('auditLogsTableBody');
+  const paginationEl = document.getElementById('logsPagination');
+  if (!tbody) return;
+
+  const search = document.getElementById('logSearchInput')?.value.trim() || '';
+  const params = new URLSearchParams({ page: String(pageNum), limit: '15', search });
+
+  tbody.innerHTML = `
+    <tr>
+      <td colspan="5" style="text-align:center; padding:2.5rem 1rem;">
+        <div style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+          <svg class="custom-spinner" viewBox="25 25 50 50"><circle r="20" cy="50" cx="50"></circle></svg>
+          <span class="cb-muted">Loading activity logs...</span>
+        </div>
+      </td>
+    </tr>
+  `;
+
   try {
-    const res = await fetch(`/api/admin/donors/${id}`);
+    const res = await fetch(`/api/admin/logs?${params.toString()}`, { credentials: 'same-origin' });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      if (!data.logs || data.logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:2rem; color:var(--cb-muted);">No activity logs recorded yet.</td></tr>';
+        if (paginationEl) paginationEl.innerHTML = '';
+        return;
+      }
+
+      tbody.innerHTML = data.logs.map(log => `
+        <tr>
+          <td><small style="font-weight:600;">${escapeHtml(formatDateTime(log.created_at))}</small></td>
+          <td><span class="badge bg-navy-lighter">${escapeHtml(log.admin_username || 'admin')}</span></td>
+          <td><strong>${escapeHtml(log.action || '')}</strong></td>
+          <td>${escapeHtml(log.details || '')}</td>
+          <td><code>${escapeHtml(log.ip_address || '127.0.0.1')}</code></td>
+        </tr>
+      `).join('');
+
+      if (paginationEl) {
+        const curPage = parseInt(data.page, 10) || 1;
+        const totPages = Math.max(1, parseInt(data.totalPages, 10) || 1);
+        paginationEl.innerHTML = `
+          <div style="font-size:0.88rem; color:var(--cb-muted);">
+            Showing Log Page <strong>${curPage}</strong> of <strong>${totPages}</strong> (${data.totalCount} Total System Events)
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" data-page="${curPage - 1}" class="btn btn-sm btn-outline-red" ${curPage <= 1 ? 'disabled' : ''}>&larr; Previous</button>
+            <button type="button" data-page="${curPage + 1}" class="btn btn-sm btn-outline-red" ${curPage >= totPages ? 'disabled' : ''}>Next &rarr;</button>
+          </div>
+        `;
+      }
+    } else {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--cb-down); padding:2rem;">${escapeHtml(data.message || 'Failed to load logs.')}</td></tr>`;
+    }
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--cb-down); padding:2rem;">Network error loading activity logs.</td></tr>';
+  }
+}
+
+async function loadTeamUsers() {
+  const tbody = document.getElementById('teamUsersTableBody');
+  if (!tbody || !canDeleteOrManageTeam()) return;
+  tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:1.5rem;">Loading team accounts...</td></tr>';
+  try {
+    const res = await fetch('/api/admin/users', { credentials: 'same-origin' });
     const data = await res.json();
     if (!res.ok || !data.success) {
-      showToast('Error loading donor data for edit.', 'error');
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--cb-down);">${escapeHtml(data.message || 'Failed to load users.')}</td></tr>`;
       return;
     }
-
-    const d = data.donor;
-
-    showModal({
-      title: `Edit Donor Record — ${d.name}`,
-      body: `
-        <form id="adminEditForm" style="display:flex; flex-direction:column; gap:12px; max-height:70vh; overflow-y:auto; padding-right:6px;">
-          <div class="form-group">
-            <label class="form-label">Full Name</label>
-            <input type="text" id="editName" class="form-control" value="${d.name}" required>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Blood Group</label>
-            <select id="editBloodGroup" class="form-select">
-              ${['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Bombay Blood Group (hh)', 'Rh-null (Rare)'].map(bg => `<option value="${bg}" ${d.blood_group === bg ? 'selected' : ''}>${bg}</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Department</label>
-            <select id="editDepartment" class="form-select">
-              ${PU_DEPARTMENTS.map(dept => {
-                const clean = dept.replace(/^\d+\.\s*/, '');
-                return `<option value="${clean}" ${d.department === clean ? 'selected' : ''}>${dept}</option>`;
-              }).join('')}
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Register Number</label>
-            <input type="text" id="editRegNo" class="form-control" value="${d.register_number}" required>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Contact Number</label>
-            <input type="text" id="editPhone" class="form-control" value="${d.contact_number}" required>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Email</label>
-            <input type="email" id="editEmail" class="form-control" value="${d.email}" required>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Last Donated Date</label>
-            <input type="date" id="editDonatedDate" class="form-control" value="${d.last_donated_date || ''}">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">State / UT</label>
-            <select id="editState" class="form-select">
-              ${INDIAN_STATES_UTS.map(st => `<option value="${st}" ${d.state_ut === st ? 'selected' : ''}>${st}</option>`).join('')}
-            </select>
-          </div>
-        </form>
-      `,
-      footerButtons: [
-        {
-          text: '<i class="fas fa-save me-1"></i> Save Changes',
-          class: 'btn-soft-red',
-          onClick: async (close) => {
-            const updatePayload = {
-              name: document.getElementById('editName').value.trim(),
-              blood_group: document.getElementById('editBloodGroup').value,
-              department: document.getElementById('editDepartment').value,
-              register_number: document.getElementById('editRegNo').value.trim(),
-              contact_number: document.getElementById('editPhone').value.trim(),
-              alt_contact_number: d.alt_contact_number,
-              email: document.getElementById('editEmail').value.trim(),
-              last_donated_date: document.getElementById('editDonatedDate').value || null,
-              state_ut: document.getElementById('editState').value,
-              languages: d.languages,
-              has_health_problem: d.has_health_problem,
-              health_problem_details: d.health_problem_details,
-              has_regular_medicine: d.has_regular_medicine,
-              medicine_details: d.medicine_details,
-              consumes_alcohol_substance: d.consumes_alcohol_substance
-            };
-
-            const updateRes = await fetch(`/api/admin/donors/${id}`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(updatePayload)
-            });
-
-            const updateData = await updateRes.json();
-            if (updateRes.ok && updateData.success) {
-              showToast('Donor record updated successfully!', 'success');
-              close();
-              loadDonors(currentPage);
-              if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
-            } else {
-              showToast(updateData.message || 'Failed to update donor record.', 'error');
-            }
-          }
-        },
-        { text: '<i class="fas fa-arrow-left me-1"></i> Cancel & Back to Directory', class: 'btn-secondary', onClick: (close) => close() }
-      ]
-    });
+    tbody.innerHTML = (data.users || []).map(u => `
+      <tr>
+        <td><code>${escapeHtml(u.username)}</code></td>
+        <td><strong>${escapeHtml(u.name)}</strong></td>
+        <td>${escapeHtml(u.email)}</td>
+        <td>
+          <select class="form-select" data-user-role-id="${u.id}" style="height:34px; width:auto;">
+            ${['super_admin', 'staff', 'viewer'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+          </select>
+        </td>
+      </tr>
+    `).join('');
   } catch (err) {
-    console.error(err);
-    showToast('Failed to edit donor.', 'error');
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--cb-down);">Network error loading team accounts.</td></tr>';
   }
 }
 
-// Delete Donor Confirmation
-function confirmDeleteDonor(id, name) {
-  showModal({
-    title: 'Confirm Delete',
-    body: `
-      <div style="text-align:center; padding:1rem;">
-        <div style="font-size:3rem; color:#EF4444;"><i class="fas fa-exclamation-triangle"></i></div>
-        <h4 style="margin-top:0.5rem;">Are you sure you want to delete this donor?</h4>
-        <p style="color:var(--text-muted); margin-top:0.5rem;">
-          Donor: <strong>${name}</strong> (ID: ${id})<br>This action cannot be undone.
-        </p>
-      </div>
-    `,
-    footerButtons: [
-      {
-        text: '<i class="fas fa-trash me-1"></i> Yes, Delete Record',
-        class: 'btn-danger',
-        onClick: async (close) => {
-          try {
-            const res = await fetch(`/api/admin/donors/${id}`, { method: 'DELETE' });
-            const data = await res.json();
-            if (res.ok && data.success) {
-              showToast('Donor record deleted successfully.', 'success');
-              close();
-              loadDonors(currentPage);
-              if (typeof window.refreshAdminOverview === 'function') window.refreshAdminOverview();
-            } else {
-              showToast(data.message || 'Failed to delete record.', 'error');
-            }
-          } catch (e) {
-            showToast('Network error while deleting.', 'error');
-          }
-        }
-      },
-      { text: '<i class="fas fa-times me-1"></i> Cancel & Back to Directory', class: 'btn-secondary', onClick: (close) => close() }
-    ]
-  });
+async function handleCreateAdminUser(e) {
+  e.preventDefault();
+  const payload = {
+    username: document.getElementById('newAdminUsername')?.value.trim(),
+    name: document.getElementById('newAdminName')?.value.trim(),
+    email: document.getElementById('newAdminEmail')?.value.trim(),
+    role: document.getElementById('newAdminRole')?.value,
+    password: document.getElementById('newAdminPassword')?.value
+  };
+  try {
+    const res = await apiFetch('/api/admin/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      showToast('Team member created.', 'success');
+      document.getElementById('createAdminUserForm')?.reset();
+      loadTeamUsers();
+    } else {
+      showToast(data.message || 'Could not create team member.', 'error');
+    }
+  } catch (err) {
+    showToast('Network error creating team member.', 'error');
+  }
 }
 
-// Export Records Handler (CSV, Excel, Print)
 function triggerExport(format) {
+  if (!canWrite()) {
+    showToast('Viewer role cannot export donor PII.', 'error');
+    return;
+  }
   const params = new URLSearchParams({
-    format: format,
-    search: document.getElementById('adminSearchInput')?.value.trim() || '',
-    blood_group: document.getElementById('adminFilterBloodGroup')?.value || '',
-    department: document.getElementById('adminFilterDept')?.value || '',
-    state_ut: document.getElementById('adminFilterState')?.value || ''
+    format,
+    ...getActiveFilterParams()
   });
 
   if (format === 'csv' || format === 'excel') {
@@ -1241,19 +1333,15 @@ function triggerExport(format) {
   }
 }
 
-// Admin Logout
 async function handleLogout() {
   try {
-    const res = await fetch('/api/admin/logout', { method: 'POST' });
-    if (res.ok) {
-      window.location.href = '/';
-    }
+    await apiFetch('/api/admin/logout', { method: 'POST' });
   } catch (err) {
-    window.location.href = '/';
+    /* proceed to redirect */
   }
+  window.location.href = '/';
 }
 
-// 30-Minute Inactivity Session Timeout Functions
 let inactivityTimer = null;
 const THIRTY_MINUTES_MS = 30 * 60 * 1000;
 
@@ -1263,23 +1351,17 @@ function resetInactivityTimer() {
 }
 
 async function autoLogoutDueToInactivity() {
-  if (typeof showToast === 'function') {
-    showToast('Session expired due to 30 minutes of inactivity.', 'error');
-  }
-  setTimeout(async () => {
-    await handleLogout();
-  }, 1000);
+  showToast('Session expired due to 30 minutes of inactivity.', 'error');
+  setTimeout(handleLogout, 1000);
 }
 
 function initInactivityTracker() {
-  const activityEvents = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
-  activityEvents.forEach(event => {
+  ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(event => {
     window.addEventListener(event, resetInactivityTimer, { passive: true });
   });
   resetInactivityTimer();
 }
 
-// Global Window Function Attachments for Inline Handlers
 window.viewDonorDetails = viewDonorDetails;
 window.editDonorRecord = editDonorRecord;
 window.confirmDeleteDonor = confirmDeleteDonor;

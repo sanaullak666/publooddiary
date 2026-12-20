@@ -108,14 +108,14 @@
       <div class="cb-pop-head">
         <strong>Appearance</strong>
         <button type="button" class="cb-icon-btn" style="width:30px;height:30px;font-size:12px;" data-cb-close-pop aria-label="Close appearance menu">
-          <i class="fas fa-times"></i>
+          <i class="fas fa-times" aria-hidden="true"></i>
         </button>
       </div>
       <div class="cb-pop-section">
         <span class="cb-pop-label">Theme</span>
         <div class="cb-theme-seg" role="group" aria-label="Theme">
-          <button type="button" data-cb-set-theme="light" aria-pressed="true"><i class="fas fa-sun"></i> Light</button>
-          <button type="button" data-cb-set-theme="dark" aria-pressed="false"><i class="fas fa-moon"></i> Dark</button>
+          <button type="button" data-cb-set-theme="light" aria-pressed="true"><i class="fas fa-sun" aria-hidden="true"></i> Light</button>
+          <button type="button" data-cb-set-theme="dark" aria-pressed="false"><i class="fas fa-moon" aria-hidden="true"></i> Dark</button>
         </div>
       </div>
       <div class="cb-pop-section">
@@ -148,23 +148,14 @@
       return;
     }
     const start = performance.now();
-    const from = 0;
     function tick(now) {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      const val = Math.round(from + (target - from) * eased);
+      const val = Math.round(target * eased);
       el.textContent = val.toLocaleString('en-US') + suffix;
       if (t < 1) requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
-  }
-
-  function isEligible(lastDonatedDate) {
-    if (!lastDonatedDate || lastDonatedDate === 'Never' || lastDonatedDate === 'N/A') return true;
-    const d = new Date(lastDonatedDate);
-    if (isNaN(d.getTime())) return true;
-    const diffDays = Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
-    return diffDays >= 90;
   }
 
   function renderGauge(pctVal) {
@@ -205,19 +196,18 @@
     `;
   }
 
-  function renderBloodGroupBars(donors) {
+  function renderBloodGroupBars(byBloodGroup, total) {
     const wrap = document.getElementById('cbBloodBars');
     if (!wrap) return;
     const groups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Rare'];
     const counts = {};
     groups.forEach(g => { counts[g] = 0; });
 
-    donors.forEach(d => {
-      const bg = d.blood_group || '';
+    Object.entries(byBloodGroup || {}).forEach(([bg, n]) => {
       if (Object.prototype.hasOwnProperty.call(counts, bg) && bg !== 'Rare') {
-        counts[bg]++;
+        counts[bg] += n;
       } else if (bg) {
-        counts['Rare']++;
+        counts.Rare += n;
       }
     });
 
@@ -229,7 +219,7 @@
     wrap.innerHTML = groups.map(g => {
       const val = counts[g];
       const hPct = val === 0 ? 4 : Math.max(10, Math.round((val / max) * 100));
-      const isActive = g === peak;
+      const isActive = val > 0 && g === peak;
       return `
         <button type="button" class="cb-bar-col ${isActive ? 'active' : ''}" data-group="${g}" aria-label="${g}: ${val} donors">
           <span class="cb-bar-val">${val}</span>
@@ -245,7 +235,7 @@
     if (sub) {
       const topGroups = groups.filter(g => counts[g] === max && max > 0);
       const peakText = topGroups.length ? `${topGroups.join(', ')} (${max})` : '—';
-      sub.textContent = `${donors.length} donors across ${groups.filter(g => counts[g] > 0).length} groups · Largest: ${peakText}`;
+      sub.textContent = `${total} donors across ${groups.filter(g => counts[g] > 0).length} groups · Largest: ${peakText}`;
     }
 
     wrap.querySelectorAll('.cb-bar-col').forEach(btn => {
@@ -254,7 +244,7 @@
         btn.classList.add('active');
         const g = btn.dataset.group;
         if (sub) {
-          const share = donors.length ? Math.round((counts[g] / donors.length) * 100) : 0;
+          const share = total ? Math.round((counts[g] / total) * 100) : 0;
           sub.textContent = `${g}: ${counts[g]} registered donors (${share}% of directory)`;
         }
       });
@@ -271,8 +261,8 @@
     const total = Math.max(1, eligible + waiting);
     const parts = [
       { label: 'Eligible Now', value: eligible, color: 'var(--cb-c1)' },
-      { label: 'Waiting (<90d)', value: waiting, color: 'var(--cb-c2)' },
-      { label: 'Rare Groups', value: rare, color: 'var(--cb-c3)' }
+      { label: 'Waiting', value: waiting, color: 'var(--cb-c2)' },
+      { label: 'Rare / Neg', value: rare, color: 'var(--cb-c3)' }
     ];
     const segSum = Math.max(1, eligible + waiting + rare);
     const r = 60;
@@ -303,13 +293,13 @@
     if (centerLbl) centerLbl.textContent = 'Eligible';
   }
 
-  function renderTopDepts(donors) {
+  function renderTopDepts(byDepartment) {
     const list = document.getElementById('cbTopDepts');
     if (!list) return;
     const counts = {};
-    donors.forEach(d => {
-      const dept = (d.department || 'Unspecified').replace(/^Department of\s+/i, '');
-      counts[dept] = (counts[dept] || 0) + 1;
+    Object.entries(byDepartment || {}).forEach(([raw, n]) => {
+      const dept = raw.replace(/^Department of\s+/i, '');
+      counts[dept] = (counts[dept] || 0) + n;
     });
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const max = top.length ? top[0][1] : 1;
@@ -319,39 +309,65 @@
       return;
     }
 
-    list.innerHTML = top.map(([name, count]) => `
-      <div class="cb-meter-item">
-        <div class="cb-meter-top">
-          <span title="${name}">${name}</span>
-          <b>${count}</b>
+    list.innerHTML = top.map(([name, count]) => {
+      const safeName = window.escapeHtml ? window.escapeHtml(name) : name;
+      return `
+        <div class="cb-meter-item">
+          <div class="cb-meter-top">
+            <span title="${safeName}">${safeName}</span>
+            <b>${count}</b>
+          </div>
+          <div class="cb-meter-track">
+            <div class="cb-meter-fill" style="width:${Math.max(6, Math.round((count / max) * 100))}%"></div>
+          </div>
         </div>
-        <div class="cb-meter-track">
-          <div class="cb-meter-fill" style="width:${Math.max(6, Math.round((count / max) * 100))}%"></div>
-        </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
+  }
+
+  function setOverviewError(message) {
+    const errEl = document.getElementById('cbOverviewErrorBanner');
+    if (!errEl) return;
+    if (!message) {
+      errEl.style.display = 'none';
+      errEl.innerHTML = '';
+      return;
+    }
+    const safeMsg = window.escapeHtml ? window.escapeHtml(message) : message;
+    errEl.style.display = 'flex';
+    errEl.innerHTML = `
+      <div><i class="fas fa-exclamation-triangle text-danger me-2" aria-hidden="true"></i>${safeMsg}</div>
+      <button type="button" id="retryOverviewBtn" class="btn btn-sm btn-outline-red"><i class="fas fa-redo" aria-hidden="true"></i> Retry</button>
+    `;
+    document.getElementById('retryOverviewBtn')?.addEventListener('click', refreshAdminOverview);
   }
 
   async function refreshAdminOverview() {
     if (!document.getElementById('cbAdminOverview')) return;
+    setOverviewError('');
     try {
-      const res = await fetch('/api/admin/donors?limit=5000');
-      if (!res.ok) return;
+      const res = await fetch('/api/admin/stats', { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (!data.success || !Array.isArray(data.donors)) return;
+      if (!data.success || !data.stats) throw new Error('Invalid stats response');
 
-      const donors = data.donors;
-      const total = data.totalCount || donors.length;
-      const eligible = donors.filter(d => isEligible(d.last_donated_date)).length;
-      const waiting = Math.max(0, donors.length - eligible);
-      const rare = donors.filter(d => /Bombay|Rh-null/i.test(d.blood_group || '') || /(A-|B-|AB-|O-)/.test(d.blood_group || '')).length;
-      const activeGroups = new Set(donors.map(d => d.blood_group).filter(Boolean)).size;
-      const eligPct = donors.length ? Math.round((eligible / donors.length) * 100) : 0;
+      const s = data.stats;
+      const byBg = s.byBloodGroup || {};
+      const rare = Object.entries(byBg)
+        .filter(([bg]) => /Bombay|Rh-null/i.test(bg) || /(A-|B-|AB-|O-)/.test(bg))
+        .reduce((acc, [, n]) => acc + n, 0);
+      const activeGroups = Object.values(byBg).filter(n => n > 0).length;
+      const eligPct = s.total ? Math.round((s.eligibleNow / s.total) * 100) : 0;
 
-      animateCount(document.getElementById('kpiTotalDonors'), total);
-      animateCount(document.getElementById('kpiEligibleDonors'), eligible);
-      animateCount(document.getElementById('kpiWaitingDonors'), waiting);
+      animateCount(document.getElementById('kpiTotalDonors'), s.total);
+      animateCount(document.getElementById('kpiEligibleDonors'), s.eligibleNow);
+      animateCount(document.getElementById('kpiWaitingDonors'), s.newRegistrations);
       animateCount(document.getElementById('kpiActiveGroups'), activeGroups);
+
+      const waitingMeta = document.getElementById('kpiNewMeta');
+      if (waitingMeta) {
+        waitingMeta.textContent = `${s.waitingNow} in recovery · ${s.pendingCount} pending`;
+      }
 
       const eligRingPct = document.getElementById('kpiEligRingPct');
       const eligRingArc = document.getElementById('kpiEligRingArc');
@@ -365,31 +381,28 @@
       const noteHead = document.getElementById('cbGaugeHeadline');
       const noteBody = document.getElementById('cbGaugeDesc');
       if (noteHead && noteBody) {
-        if (eligPct >= 75) {
+        if (s.total === 0) {
+          noteHead.textContent = 'No registered donors yet';
+          noteBody.textContent = 'Register or import donors to see readiness metrics.';
+        } else if (eligPct >= 75) {
           noteHead.textContent = 'Strong donor readiness';
-          noteBody.textContent = `${eligible} of ${donors.length} registered donors are past the 90-day waiting window and ready to respond.`;
+          noteBody.textContent = `${s.eligibleNow} of ${s.total} registered donors are past the recovery window and ready to respond.`;
         } else if (eligPct >= 50) {
           noteHead.textContent = 'Moderate readiness';
-          noteBody.textContent = `${waiting} donors are still within the 90-day recovery period. Consider promoting new registrations.`;
+          noteBody.textContent = `${s.waitingNow} donors are still within the recovery period. Consider promoting new registrations.`;
         } else {
           noteHead.textContent = 'Needs replenishment';
           noteBody.textContent = `Under half of registered donors are currently eligible. Organize an NSS drive to boost coverage.`;
         }
       }
 
-      const avatar = document.getElementById('cbAdminInitials');
-      const nameEl = document.getElementById('adminNameDisplay');
-      if (avatar && nameEl) {
-        const nm = nameEl.textContent.trim() || 'Admin';
-        avatar.textContent = nm.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'AD';
-      }
-
       renderGauge(eligPct);
-      renderBloodGroupBars(donors);
-      renderEligibilityDonut(eligible, waiting, rare);
-      renderTopDepts(donors);
+      renderBloodGroupBars(byBg, s.total);
+      renderEligibilityDonut(s.eligibleNow, s.waitingNow, rare);
+      renderTopDepts(s.byDepartment || {});
     } catch (e) {
       console.warn('[CorbelUI] Could not refresh overview metrics:', e);
+      setOverviewError('Could not load live overview statistics.');
     }
   }
 
@@ -403,7 +416,6 @@
   };
   window.refreshAdminOverview = refreshAdminOverview;
 
-  // Apply immediately
   applyThemePalette(getTheme(), getPalette());
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -412,25 +424,15 @@
     hydrateInlinePickers();
     syncControls();
 
-    // Global delegated clicks for theme/palette controls
     document.addEventListener('click', (e) => {
       const toggleBtn = e.target.closest('[data-cb-theme-toggle]');
-      if (toggleBtn) {
-        toggleTheme();
-        return;
-      }
+      if (toggleBtn) { toggleTheme(); return; }
 
       const setThemeBtn = e.target.closest('[data-cb-set-theme]');
-      if (setThemeBtn) {
-        setTheme(setThemeBtn.dataset.cbSetTheme);
-        return;
-      }
+      if (setThemeBtn) { setTheme(setThemeBtn.dataset.cbSetTheme); return; }
 
       const setPalBtn = e.target.closest('[data-cb-set-palette]');
-      if (setPalBtn) {
-        setPalette(setPalBtn.dataset.cbSetPalette);
-        return;
-      }
+      if (setPalBtn) { setPalette(setPalBtn.dataset.cbSetPalette); return; }
 
       const palTrigger = e.target.closest('[data-cb-palette-trigger]');
       if (palTrigger) {
@@ -441,26 +443,20 @@
         return;
       }
 
-      if (e.target.closest('[data-cb-close-pop]')) {
-        closePopover();
-        return;
-      }
+      if (e.target.closest('[data-cb-close-pop]')) { closePopover(); return; }
 
-      // Click outside popover closes it
       const pop = document.getElementById('cbAppearancePopover');
       if (pop && pop.classList.contains('open') && !e.target.closest('#cbAppearancePopover')) {
         closePopover();
       }
     });
 
-    // Click backdrop of floating sheet closes modal
     document.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'globalModalBackdrop' && typeof window.closeModal === 'function') {
         window.closeModal();
       }
     });
 
-    // Escape closes popover & floating sheet
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closePopover();
@@ -468,9 +464,8 @@
       }
     });
 
-    // Sync avatar initials when admin session loads
     if (document.getElementById('cbAdminOverview')) {
-      setTimeout(refreshAdminOverview, 300);
+      setTimeout(refreshAdminOverview, 150);
     }
   });
 })();

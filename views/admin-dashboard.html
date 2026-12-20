@@ -7,7 +7,7 @@
   <title>Admin Dashboard · PU Blood Diary</title>
   <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=3.0.1">
+  <link rel="stylesheet" href="/css/style.css?v=3.0.2">
 </head>
 <body class="page-admin">
 
@@ -20,19 +20,23 @@
 
       <div class="cb-dock-group">
         <button type="button" class="cb-dock-btn active" data-dock-tab="directory" aria-label="Directory &amp; Overview">
-          <i class="fas fa-th-large"></i>
+          <i class="fas fa-th-large" aria-hidden="true"></i>
           <span class="cb-tipr">Directory &amp; Overview</span>
         </button>
         <button type="button" class="cb-dock-btn" data-dock-tab="addDonor" aria-label="Register New Donor">
-          <i class="fas fa-user-plus"></i>
+          <i class="fas fa-user-plus" aria-hidden="true"></i>
           <span class="cb-tipr">Register Donor</span>
         </button>
         <button type="button" class="cb-dock-btn" data-dock-tab="logs" aria-label="Audit Logs">
-          <i class="fas fa-history"></i>
+          <i class="fas fa-history" aria-hidden="true"></i>
           <span class="cb-tipr">Audit Logs</span>
         </button>
+        <button type="button" class="cb-dock-btn" data-dock-tab="team" id="dockBtnTeam" style="display:none;" aria-label="Team &amp; Roles">
+          <i class="fas fa-user-shield" aria-hidden="true"></i>
+          <span class="cb-tipr">Team &amp; Roles</span>
+        </button>
         <button type="button" class="cb-dock-btn" data-dock-tab="appearance" aria-label="Appearance">
-          <i class="fas fa-sliders-h"></i>
+          <i class="fas fa-sliders-h" aria-hidden="true"></i>
           <span class="cb-tipr">Appearance</span>
         </button>
       </div>
@@ -42,15 +46,15 @@
 
       <div class="cb-dock-group">
         <button type="button" class="cb-dock-btn" data-cb-theme-toggle aria-label="Toggle theme">
-          <i class="fas fa-moon"></i>
+          <i class="fas fa-moon" aria-hidden="true"></i>
           <span class="cb-tipr">Toggle Theme</span>
         </button>
         <button type="button" class="cb-dock-btn" data-cb-palette-trigger aria-expanded="false" aria-controls="cbAppearancePopover" aria-label="Colour palette">
-          <i class="fas fa-palette"></i>
+          <i class="fas fa-palette" aria-hidden="true"></i>
           <span class="cb-tipr">Palette</span>
         </button>
         <a href="/" class="cb-dock-btn" aria-label="Public Site">
-          <i class="fas fa-external-link-alt"></i>
+          <i class="fas fa-external-link-alt" aria-hidden="true"></i>
           <span class="cb-tipr">Public Site</span>
         </a>
       </div>
@@ -70,12 +74,13 @@
           <span class="cb-user-chip">
             <span class="cb-av" id="cbAdminInitials">AD</span>
             <strong id="adminNameDisplay">Admin</strong>
+            <span class="badge bg-navy-lighter" id="adminRoleDisplay" style="font-size:11px;">super_admin</span>
           </span>
           <button type="button" id="btnNavRegisterDonor" class="btn btn-sm btn-soft-red">
-            <i class="fas fa-plus"></i> Add Donor
+            <i class="fas fa-plus" aria-hidden="true"></i> Add Donor
           </button>
-          <button id="adminLogoutBtn" class="btn btn-sm btn-outline-red btn-logout">
-            <i class="fas fa-sign-out-alt"></i> Logout
+          <button type="button" id="adminLogoutBtn" class="btn btn-sm btn-outline-red btn-logout">
+            <i class="fas fa-sign-out-alt" aria-hidden="true"></i> Logout
           </button>
         </div>
       </header>
@@ -83,16 +88,19 @@
       <!-- Segmented Pill Tab Bar -->
       <nav class="admin-tab-bar cb-land cb-land-d1" aria-label="Admin sections">
         <button type="button" id="tabBtnDirectory" class="admin-tab-btn active">
-          <i class="fas fa-users"></i> Directory &amp; Overview
+          <i class="fas fa-users" aria-hidden="true"></i> Directory &amp; Overview
         </button>
         <button type="button" id="tabBtnAddDonor" class="admin-tab-btn">
-          <i class="fas fa-user-plus"></i> Register Donor
+          <i class="fas fa-user-plus" aria-hidden="true"></i> Register Donor
         </button>
         <button type="button" id="tabBtnLogs" class="admin-tab-btn">
-          <i class="fas fa-history"></i> Audit Logs
+          <i class="fas fa-history" aria-hidden="true"></i> Audit Logs
+        </button>
+        <button type="button" id="tabBtnTeam" class="admin-tab-btn" style="display:none;">
+          <i class="fas fa-user-shield" aria-hidden="true"></i> Team &amp; Roles
         </button>
         <button type="button" id="tabBtnAppearance" class="admin-tab-btn">
-          <i class="fas fa-palette"></i> Appearance
+          <i class="fas fa-palette" aria-hidden="true"></i> Appearance
         </button>
       </nav>
 
@@ -103,11 +111,12 @@
 
         <!-- Live Corbel Analytics Overview -->
         <div id="cbAdminOverview" style="display:flex; flex-direction:column; gap:14px; margin-bottom:18px;">
+          <div id="cbOverviewErrorBanner" class="notice-banner" role="alert" style="display:none; justify-content:space-between; align-items:center;"></div>
 
           <!-- 4 Solid KPI Tiles -->
           <div class="cb-kpi-grid cb-land cb-land-d1">
             <article class="cb-tile cb-sky cb-kpi">
-              <p class="cb-kpi-label"><i class="fas fa-users"></i> Total Donors</p>
+              <p class="cb-kpi-label"><i class="fas fa-users" aria-hidden="true"></i> Total Donors</p>
               <div class="cb-kpi-mid">
                 <div>
                   <p class="cb-kpi-val" id="kpiTotalDonors">—</p>
@@ -123,11 +132,11 @@
             </article>
 
             <article class="cb-tile cb-mint cb-kpi">
-              <p class="cb-kpi-label"><i class="fas fa-check-circle"></i> Eligible Now</p>
+              <p class="cb-kpi-label"><i class="fas fa-check-circle" aria-hidden="true"></i> Eligible Now</p>
               <div class="cb-kpi-mid">
                 <div>
                   <p class="cb-kpi-val" id="kpiEligibleDonors">—</p>
-                  <p class="cb-kpi-meta">Past 90-day window</p>
+                  <p class="cb-kpi-meta">Ready to donate</p>
                 </div>
                 <div class="cb-mini-ring" aria-hidden="true">
                   <svg viewBox="0 0 44 44">
@@ -141,11 +150,11 @@
             </article>
 
             <article class="cb-tile cb-lemon cb-kpi">
-              <p class="cb-kpi-label"><i class="fas fa-clock"></i> Recovery Window</p>
+              <p class="cb-kpi-label"><i class="fas fa-clock" aria-hidden="true"></i> New (30 Days)</p>
               <div class="cb-kpi-mid">
                 <div>
                   <p class="cb-kpi-val" id="kpiWaitingDonors">—</p>
-                  <p class="cb-kpi-meta">Donated within 90 days</p>
+                  <p class="cb-kpi-meta" id="kpiNewMeta">Recent registrations</p>
                 </div>
                 <div class="cb-eq" aria-hidden="true">
                   <span style="height:40%"></span>
@@ -160,7 +169,7 @@
             </article>
 
             <article class="cb-tile cb-coral cb-kpi">
-              <p class="cb-kpi-label"><i class="fas fa-droplet"></i> Active Blood Groups</p>
+              <p class="cb-kpi-label"><i class="fas fa-droplet" aria-hidden="true"></i> Active Blood Groups</p>
               <div class="cb-kpi-mid">
                 <div>
                   <p class="cb-kpi-val" id="kpiActiveGroups">—</p>
@@ -183,7 +192,7 @@
             <section class="cb-ocean cb-chart-card" aria-label="Donor readiness score">
               <div class="cb-chart-head">
                 <h2>Readiness Score</h2>
-                <span class="cb-chart-sub">90-day eligibility</span>
+                <span class="cb-chart-sub">Gender-aware interval</span>
               </div>
               <div class="cb-gauge-wrap">
                 <svg id="cbGaugeSvg" viewBox="0 0 240 136" role="img" aria-label="Donor readiness gauge"></svg>
@@ -243,13 +252,13 @@
           <div class="panel-head">
             <div>
               <h3>Donor Record Management</h3>
-              <p>Filter, inspect, edit, or export registered voluntary blood donors.</p>
+              <p>Filter, sort, inspect, approve, edit, or export voluntary blood donors.</p>
             </div>
 
-            <div class="action-bar">
-              <button type="button" id="btnExportCsv" class="btn btn-sm btn-outline-red"><i class="fas fa-file-csv"></i> CSV</button>
-              <button type="button" id="btnExportExcel" class="btn btn-sm btn-outline-red"><i class="fas fa-file-excel"></i> Excel</button>
-              <button type="button" id="btnPrintReport" class="btn btn-sm btn-secondary"><i class="fas fa-print"></i> Print</button>
+            <div class="action-bar" id="adminExportBar">
+              <button type="button" id="btnExportCsv" class="btn btn-sm btn-outline-red"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</button>
+              <button type="button" id="btnExportExcel" class="btn btn-sm btn-outline-red"><i class="fas fa-file-excel" aria-hidden="true"></i> Excel</button>
+              <button type="button" id="btnPrintReport" class="btn btn-sm btn-secondary"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
             </div>
           </div>
 
@@ -257,7 +266,7 @@
             <div class="filter-grid">
               <div class="form-group filter-search">
                 <label class="form-label" for="adminSearchInput">Global Search Keyword</label>
-                <input type="text" id="adminSearchInput" class="form-control" placeholder="Search Name, Reg No, Email, Phone...">
+                <input type="text" id="adminSearchInput" class="form-control" placeholder="Search Name, Reg No, Email, Phone, City...">
               </div>
 
               <div class="form-group">
@@ -285,9 +294,42 @@
               </div>
 
               <div class="form-group">
+                <label class="form-label" for="adminFilterCity">City / Town</label>
+                <input type="text" id="adminFilterCity" class="form-control" placeholder="e.g. Puducherry">
+              </div>
+
+              <div class="form-group">
                 <label class="form-label" for="adminFilterState">State / UT</label>
                 <select id="adminFilterState" class="form-select">
                   <option value="">All States / UTs</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="adminFilterEligibility">Eligibility</label>
+                <select id="adminFilterEligibility" class="form-select">
+                  <option value="">All</option>
+                  <option value="eligible">Eligible Now</option>
+                  <option value="waiting">In Recovery Window</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="adminFilterApproval">Approval Status</label>
+                <select id="adminFilterApproval" class="form-select">
+                  <option value="">All</option>
+                  <option value="pending">Pending Review</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="adminFilterActive">Account Status</label>
+                <select id="adminFilterActive" class="form-select">
+                  <option value="">All</option>
+                  <option value="1">Active</option>
+                  <option value="0">Inactive</option>
                 </select>
               </div>
 
@@ -333,32 +375,69 @@
                 <input type="date" id="adminFilterDateEnd" class="form-control">
               </div>
 
+              <div class="form-group">
+                <label class="form-label" for="adminSortBy">Sort By</label>
+                <select id="adminSortBy" class="form-select">
+                  <option value="created_at">Newest Registered</option>
+                  <option value="name">Name</option>
+                  <option value="blood_group">Blood Group</option>
+                  <option value="city">City</option>
+                  <option value="last_donated_date">Last Donated Date</option>
+                  <option value="approval_status">Approval Status</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="adminSortOrder">Order</label>
+                <select id="adminSortOrder" class="form-select">
+                  <option value="DESC">Descending</option>
+                  <option value="ASC">Ascending</option>
+                </select>
+              </div>
+
               <div class="filter-actions">
-                <button type="reset" class="btn btn-secondary"><i class="fas fa-undo"></i> Reset</button>
-                <button type="submit" class="btn btn-soft-red"><i class="fas fa-search"></i> Apply Filters</button>
+                <button type="reset" class="btn btn-secondary"><i class="fas fa-undo" aria-hidden="true"></i> Reset</button>
+                <button type="submit" class="btn btn-soft-red"><i class="fas fa-search" aria-hidden="true"></i> Apply Filters</button>
               </div>
             </div>
           </form>
         </div>
 
+        <!-- Bulk Action Bar (appears when rows are selected) -->
+        <div id="bulkActionBar" class="notice-banner" role="region" aria-label="Bulk actions" style="display:none; margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <strong id="bulkSelectedCount">0 donors selected</strong>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label for="bulkActionSelect" class="sr-only">Choose bulk action</label>
+            <select id="bulkActionSelect" class="form-select" style="width:auto; min-width:170px; height:36px;">
+              <option value="">-- Bulk Action --</option>
+              <option value="approve">Approve Selected</option>
+              <option value="reject">Reject Selected</option>
+              <option value="activate">Activate Selected</option>
+              <option value="deactivate">Deactivate Selected</option>
+              <option value="soft_delete" id="bulkOptSoftDelete">Soft Delete Selected</option>
+            </select>
+            <button type="button" id="btnApplyBulkAction" class="btn btn-sm btn-soft-red">Apply</button>
+            <button type="button" id="btnClearBulkSelection" class="btn btn-sm btn-secondary">Clear</button>
+          </div>
+        </div>
+
         <!-- Donor Management Table -->
-        <p class="table-hint"><i class="fas fa-arrows-left-right"></i> Swipe the table sideways to see all columns.</p>
+        <p class="table-hint"><i class="fas fa-arrows-left-right" aria-hidden="true"></i> Swipe the table sideways to see all columns.</p>
         <div class="table-responsive cb-land cb-land-d4">
           <table class="data-table data-table-donors">
             <thead>
               <tr>
+                <th style="width:42px;"><input type="checkbox" id="selectAllDonors" aria-label="Select all visible donors"></th>
                 <th>Name</th>
                 <th>Group</th>
                 <th>Register No</th>
                 <th>Department</th>
                 <th>Contact</th>
-                <th>Eligibility Status</th>
+                <th>Status &amp; Eligibility</th>
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody id="donorsTableBody">
-              <!-- Dynamically rendered -->
-            </tbody>
+            <tbody id="donorsTableBody"></tbody>
           </table>
         </div>
 
@@ -373,23 +452,43 @@
           <div class="panel-head">
             <div>
               <h2>Register New Blood Donor</h2>
-              <p>Add a new student or staff donor record directly to the database.</p>
+              <p>Add a new student or staff donor record directly to the database (validated by shared schema).</p>
             </div>
             <button type="button" id="btnBackToDirTop" class="btn btn-sm btn-secondary btn-back-directory">
-              <i class="fas fa-arrow-left"></i> Back to Directory
+              <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Directory
             </button>
           </div>
 
-          <form id="adminTabAddDonorForm">
+          <form id="adminTabAddDonorForm" novalidate>
+            <div id="tabAddErrorSummary" class="notice-banner" role="alert" tabindex="-1" style="display:none; margin-bottom:16px;"></div>
+
             <div class="form-grid">
               <div class="form-group">
                 <label class="form-label" for="tabAddName">Full Name <span class="required">*</span></label>
-                <input type="text" id="tabAddName" class="form-control" placeholder="Enter your Name" required>
+                <input type="text" id="tabAddName" name="name" class="form-control" placeholder="Enter full name" maxlength="60" required>
+                <div id="tabAddName-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddDob">Date of Birth <span class="required">*</span></label>
+                <input type="date" id="tabAddDob" name="date_of_birth" class="form-control" required>
+                <div id="tabAddDob-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddGender">Gender <span class="required">*</span></label>
+                <select id="tabAddGender" name="gender" class="form-select" required>
+                  <option value="">-- Select Gender --</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+                <div id="tabAddGender-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddBloodGroup">Blood Group <span class="required">*</span></label>
-                <select id="tabAddBloodGroup" class="form-select" required>
+                <select id="tabAddBloodGroup" name="blood_group" class="form-select" required>
                   <option value="">-- Select Blood Group --</option>
                   <option value="A+">A+</option>
                   <option value="A-">A-</option>
@@ -402,50 +501,89 @@
                   <option value="Bombay Blood Group (hh)">Bombay Blood Group (hh)</option>
                   <option value="Rh-null (Rare)">Rh-null (Rare)</option>
                 </select>
+                <div id="tabAddBloodGroup-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddWeight">Weight (kg) <span class="required">*</span></label>
+                <input type="number" id="tabAddWeight" name="weight_kg" class="form-control" placeholder="Min 50 kg" min="30" max="250" step="0.5" required>
+                <div id="tabAddWeight-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddRegNo">University Register Number <span class="required">*</span></label>
-                <input type="text" id="tabAddRegNo" class="form-control" placeholder="e.g. 25MCA00PY0085" required>
+                <input type="text" id="tabAddRegNo" name="register_number" class="form-control" placeholder="e.g. 25MCA00PY0085" required>
+                <div id="tabAddRegNo-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddDept">Department / Programme <span class="required">*</span></label>
-                <select id="tabAddDept" class="form-select" required>
+                <select id="tabAddDept" name="department" class="form-select" required>
                   <option value="">Loading departments...</option>
                 </select>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="tabAddPhone">Contact Number <span class="required">*</span></label>
-                <input type="tel" id="tabAddPhone" class="form-control" placeholder="10-digit Indian Mobile" required>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="tabAddAltPhone">Alternative Contact Number</label>
-                <input type="tel" id="tabAddAltPhone" class="form-control" placeholder="Optional 10-digit Mobile">
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="tabAddEmail">Email Address <span class="required">*</span></label>
-                <input type="email" id="tabAddEmail" class="form-control" placeholder="e.g. name@pondiuni.edu.in" required>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="tabAddState">State / Union Territory <span class="required">*</span></label>
-                <select id="tabAddState" class="form-select" required>
-                  <option value="">Loading states...</option>
-                </select>
+                <div id="tabAddDept-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddDonatedDate">Last Donated Date</label>
-                <input type="date" id="tabAddDonatedDate" class="form-control">
+                <input type="date" id="tabAddDonatedDate" name="last_donated_date" class="form-control">
+                <div id="tabAddDonatedDate-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddPhone">Contact Number <span class="required">*</span></label>
+                <input type="tel" id="tabAddPhone" name="contact_number" class="form-control" placeholder="10-digit Indian Mobile or +91" required>
+                <div id="tabAddPhone-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddAltPhone">Alternative Contact Number</label>
+                <input type="tel" id="tabAddAltPhone" name="alt_contact_number" class="form-control" placeholder="Optional 10-digit Mobile">
+                <div id="tabAddAltPhone-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group full-width">
+                <label class="form-label" for="tabAddEmail">Email Address <span class="required">*</span></label>
+                <input type="email" id="tabAddEmail" name="email" class="form-control" placeholder="e.g. name@pondiuni.edu.in" required>
+                <div id="tabAddEmail-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group full-width">
+                <label class="form-label" for="tabAddAddress">Address <span class="required">*</span></label>
+                <input type="text" id="tabAddAddress" name="address" class="form-control" placeholder="Hostel room / Street address" required>
+                <div id="tabAddAddress-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddCity">City / Town <span class="required">*</span></label>
+                <input type="text" id="tabAddCity" name="city" class="form-control" placeholder="e.g. Puducherry" required>
+                <div id="tabAddCity-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddDistrict">District <span class="required">*</span></label>
+                <input type="text" id="tabAddDistrict" name="district" class="form-control" placeholder="e.g. Pondicherry" required>
+                <div id="tabAddDistrict-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddState">State / Union Territory <span class="required">*</span></label>
+                <select id="tabAddState" name="state_ut" class="form-select" required>
+                  <option value="">Loading states...</option>
+                </select>
+                <div id="tabAddState-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tabAddPin">PIN Code <span class="required">*</span></label>
+                <input type="text" id="tabAddPin" name="pin_code" class="form-control" placeholder="6-digit PIN" maxlength="6" required>
+                <div id="tabAddPin-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group full-width">
                 <label class="form-label">Languages Known <span class="required">*</span></label>
                 <div id="tabAddLanguagesContainer" class="language-selector"></div>
+                <div id="tabAddLanguagesContainer-error" data-error-for="languages" class="form-hint text-danger" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
@@ -456,6 +594,7 @@
                 </select>
                 <div id="tabHealthDetailsBox" style="display:none; margin-top:6px;">
                   <input type="text" id="tabAddHealthDetails" class="form-control" placeholder="Specify health problem details...">
+                  <div id="tabAddHealthDetails-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
                 </div>
               </div>
 
@@ -467,6 +606,7 @@
                 </select>
                 <div id="tabMedicineDetailsBox" style="display:none; margin-top:6px;">
                   <input type="text" id="tabAddMedicineDetails" class="form-control" placeholder="Specify medicine details...">
+                  <div id="tabAddMedicineDetails-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
                 </div>
               </div>
 
@@ -479,11 +619,9 @@
               </div>
 
               <div class="form-group full-width form-actions">
-                <button type="button" id="btnBackToDirBottom" class="btn btn-secondary btn-back-directory">
-                  Cancel
-                </button>
-                <button type="submit" class="btn btn-soft-red">
-                  <i class="fas fa-check-circle"></i> Save &amp; Add Donor Record
+                <button type="button" id="btnBackToDirBottom" class="btn btn-secondary btn-back-directory">Cancel</button>
+                <button type="submit" id="tabAddSubmitBtn" class="btn btn-soft-red">
+                  <i class="fas fa-check-circle" aria-hidden="true"></i> Save &amp; Add Donor Record
                 </button>
               </div>
             </div>
@@ -502,18 +640,18 @@
               <p>Trail of all administrative actions, exports, modifications, and security events.</p>
             </div>
             <button type="button" class="btn btn-sm btn-secondary btn-back-directory">
-              <i class="fas fa-arrow-left"></i> Back to Directory
+              <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Directory
             </button>
           </div>
 
           <div class="form-group" style="margin-bottom:1.25rem;">
             <div class="search-row">
               <input type="text" id="logSearchInput" class="form-control" placeholder="Filter audit logs by admin username, action type, or details...">
-              <button type="button" id="btnSearchLogs" class="btn btn-navy"><i class="fas fa-search"></i> Search</button>
+              <button type="button" id="btnSearchLogs" class="btn btn-navy"><i class="fas fa-search" aria-hidden="true"></i> Search</button>
             </div>
           </div>
 
-          <p class="table-hint"><i class="fas fa-arrows-left-right"></i> Swipe the table sideways to see all columns.</p>
+          <p class="table-hint"><i class="fas fa-arrows-left-right" aria-hidden="true"></i> Swipe the table sideways to see all columns.</p>
           <div class="table-responsive" style="margin-top:0;">
             <table class="data-table">
               <thead>
@@ -534,7 +672,68 @@
       </section>
 
       <!-- ============================================================
-           TAB 4: APPEARANCE (Corbel Theme & Palette Picker)
+           TAB 4: TEAM & ROLES (Super Admin Only)
+           ============================================================ -->
+      <section id="tabSectionTeam" style="display:none;">
+        <div class="glass-card admin-card cb-land" style="display:grid; gap:20px;">
+          <div class="panel-head" style="margin-bottom:0;">
+            <div>
+              <h2>Team &amp; Role Access</h2>
+              <p>Manage Super Admin, Staff, and Viewer accounts. Viewers see masked donor contact &amp; medical details.</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary btn-back-directory">
+              <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Directory
+            </button>
+          </div>
+
+          <form id="createAdminUserForm" class="form-grid" novalidate>
+            <div class="form-group">
+              <label class="form-label" for="newAdminUsername">Username <span class="required">*</span></label>
+              <input type="text" id="newAdminUsername" class="form-control" placeholder="e.g. staff_nss" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="newAdminName">Display Name <span class="required">*</span></label>
+              <input type="text" id="newAdminName" class="form-control" placeholder="Full Name" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="newAdminEmail">Email <span class="required">*</span></label>
+              <input type="email" id="newAdminEmail" class="form-control" placeholder="staff@pondiuni.edu.in" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="newAdminRole">Role <span class="required">*</span></label>
+              <select id="newAdminRole" class="form-select">
+                <option value="staff">Staff (Manage &amp; Export)</option>
+                <option value="viewer">Viewer (Read-Only, Masked PII)</option>
+                <option value="super_admin">Super Admin (Full Control)</option>
+              </select>
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label" for="newAdminPassword">Password <span class="required">*</span></label>
+              <input type="password" id="newAdminPassword" class="form-control" placeholder="Min 8 chars, upper, lower, digit/symbol" required>
+            </div>
+            <div class="form-group full-width form-actions">
+              <button type="submit" class="btn btn-soft-red"><i class="fas fa-user-plus" aria-hidden="true"></i> Add Team Member</button>
+            </div>
+          </form>
+
+          <div class="table-responsive" style="margin-top:0;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                </tr>
+              </thead>
+              <tbody id="teamUsersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 5: APPEARANCE (Corbel Theme & Palette Picker)
            ============================================================ -->
       <section id="tabSectionAppearance" style="display:none;">
         <div class="glass-card admin-card cb-land" style="display:grid; gap:22px;">
@@ -551,8 +750,8 @@
               <span class="cb-faint" style="font-size:13px;">Dark mode reduces glare during evening shifts.</span>
             </div>
             <div class="cb-theme-seg" style="min-width:210px;" role="group" aria-label="Theme">
-              <button type="button" data-cb-set-theme="light" aria-pressed="true"><i class="fas fa-sun"></i> Light</button>
-              <button type="button" data-cb-set-theme="dark" aria-pressed="false"><i class="fas fa-moon"></i> Dark</button>
+              <button type="button" data-cb-set-theme="light" aria-pressed="true"><i class="fas fa-sun" aria-hidden="true"></i> Light</button>
+              <button type="button" data-cb-set-theme="dark" aria-pressed="false"><i class="fas fa-moon" aria-hidden="true"></i> Dark</button>
             </div>
           </div>
 
@@ -569,8 +768,9 @@
     </div>
   </div>
 
-  <script src="/js/corbel-ui.js?v=3.0.1"></script>
-  <script src="/js/main.js?v=2.0.1"></script>
-  <script src="/js/admin.js?v=2.0.3"></script>
+  <script src="/js/corbel-ui.js?v=3.0.2"></script>
+  <script src="/js/shared-validator.js?v=1.0.0"></script>
+  <script src="/js/main.js?v=2.0.2"></script>
+  <script src="/js/admin.js?v=2.0.4"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
   <title>Admin Login · PU Blood Diary</title>
   <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=3.0.0">
+  <link rel="stylesheet" href="/css/style.css?v=3.0.2">
 </head>
 <body class="page-login">
 
@@ -27,20 +27,20 @@
       </a>
 
       <ul class="nav-links">
-        <li><a href="/" class="nav-link"><i class="fas fa-home"></i> Home</a></li>
-        <li><a href="/register" class="nav-link"><i class="fas fa-heart"></i> Register</a></li>
-        <li><a href="/update-donation" class="nav-link"><i class="fas fa-calendar-alt"></i> Update</a></li>
-        <li><a href="/search" class="nav-link"><i class="fas fa-hand-holding-medical"></i> Request Blood</a></li>
+        <li><a href="/" class="nav-link"><i class="fas fa-home" aria-hidden="true"></i> Home</a></li>
+        <li><a href="/register" class="nav-link"><i class="fas fa-heart" aria-hidden="true"></i> Register</a></li>
+        <li><a href="/update-donation" class="nav-link"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Update</a></li>
+        <li><a href="/search" class="nav-link"><i class="fas fa-hand-holding-medical" aria-hidden="true"></i> Request Blood</a></li>
       </ul>
 
       <div class="header-controls">
         <button type="button" class="cb-icon-btn" data-cb-theme-toggle aria-label="Switch to dark mode" title="Toggle theme">
-          <i class="fas fa-moon"></i>
+          <i class="fas fa-moon" aria-hidden="true"></i>
         </button>
         <button type="button" class="cb-icon-btn" data-cb-palette-trigger aria-expanded="false" aria-controls="cbAppearancePopover" aria-label="Change colour palette" title="Appearance">
-          <i class="fas fa-palette"></i>
+          <i class="fas fa-palette" aria-hidden="true"></i>
         </button>
-        <button type="button" class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars"></i></button>
+        <button type="button" class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars" aria-hidden="true"></i></button>
       </div>
     </div>
   </header>
@@ -54,11 +54,14 @@
           <img src="/images/pondilogo.png" alt="PU Logo">
           <img src="/images/40yearslogo.jpg" alt="40 Years Logo" class="logo-soft">
         </div>
-        <h1 class="card-title">Administrator Login</h1>
-        <p class="card-subtitle">NSS Pondicherry University Portal</p>
+        <h1 class="card-title" id="loginCardTitle">Administrator Login</h1>
+        <p class="card-subtitle" id="loginCardSub">NSS Pondicherry University Portal</p>
       </div>
 
-      <form id="adminLoginForm">
+      <div id="loginErrorBox" class="notice-banner" role="alert" style="display:none; margin-bottom:14px;"></div>
+
+      <!-- Sign In Form -->
+      <form id="adminLoginForm" novalidate>
         <div class="form-group">
           <label class="form-label" for="adminUsername">Username <span class="required">*</span></label>
           <input type="text" id="adminUsername" name="username" class="form-control" placeholder="Enter admin username" required autocomplete="username">
@@ -70,9 +73,38 @@
         </div>
 
         <button type="submit" class="btn btn-soft-red btn-block" style="margin-top:6px;">
-          <i class="fas fa-lock"></i> Login to Dashboard
+          <i class="fas fa-lock" aria-hidden="true"></i> Login to Dashboard
+        </button>
+
+        <button type="button" id="btnShowForgot" class="btn btn-outline-red btn-sm btn-block" style="margin-top:2px;">
+          Forgot Password?
         </button>
       </form>
+
+      <!-- Forgot / Reset Password Form -->
+      <div id="forgotPasswordPanel" style="display:none; gap:14px;">
+        <form id="forgotRequestForm" style="display:grid; gap:12px;" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="resetIdentifier">Admin Username or Email <span class="required">*</span></label>
+            <input type="text" id="resetIdentifier" class="form-control" placeholder="Enter username or email" required>
+          </div>
+          <button type="submit" class="btn btn-soft-red btn-block">Request Reset Token</button>
+        </form>
+
+        <form id="resetSubmitForm" style="display:grid; gap:12px; padding-top:12px; border-top:1px dashed var(--cb-line-2);" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="resetTokenInput">Reset Token <span class="required">*</span></label>
+            <input type="text" id="resetTokenInput" class="form-control" placeholder="Paste reset token" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="resetNewPassword">New Password <span class="required">*</span></label>
+            <input type="password" id="resetNewPassword" class="form-control" placeholder="Min 8 chars, upper, lower, digit/symbol" autocomplete="new-password" required>
+          </div>
+          <button type="submit" class="btn btn-soft-red btn-block">Set New Password</button>
+        </form>
+
+        <button type="button" id="btnBackToLogin" class="btn btn-secondary btn-sm btn-block">Back to Login</button>
+      </div>
     </div>
   </main>
 
@@ -83,53 +115,132 @@
       <img src="/images/pondilogo.png" alt="PU Logo" class="footer-logo-img">
       <img src="/images/40yearslogo.jpg" alt="40 Years Logo" class="footer-logo-img" style="border-radius:4px;">
     </div>
-    <div class="footer-brand"><i class="fas fa-droplet"></i> PU Blood Diary</div>
+    <div class="footer-brand"><i class="fas fa-droplet" aria-hidden="true"></i> PU Blood Diary</div>
     <div class="footer-tagline">An initiative by NSS Pondicherry University</div>
     <div class="footer-copyright">&copy; NSS Pondicherry University. All Rights Reserved.</div>
   </footer>
 
-  <script src="/js/corbel-ui.js?v=3.0.0"></script>
-  <script src="/js/main.js?v=1.0.2"></script>
+  <script src="/js/corbel-ui.js?v=3.0.2"></script>
+  <script src="/js/main.js?v=2.0.2"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const loginForm = document.getElementById('adminLoginForm');
-      if (!loginForm) return;
+      const forgotPanel = document.getElementById('forgotPasswordPanel');
+      const errBox = document.getElementById('loginErrorBox');
+      const titleEl = document.getElementById('loginCardTitle');
+      const subEl = document.getElementById('loginCardSub');
 
-      loginForm.addEventListener('submit', async (e) => {
+      function showAuthAlert(msg, isSuccess = false) {
+        if (!errBox) return;
+        errBox.style.display = 'flex';
+        errBox.innerHTML = `<i class="fas ${isSuccess ? 'fa-check-circle text-success' : 'fa-exclamation-circle text-danger'}" aria-hidden="true"></i><div>${escapeHtml(msg)}</div>`;
+      }
+
+      document.getElementById('btnShowForgot')?.addEventListener('click', () => {
+        loginForm.style.display = 'none';
+        forgotPanel.style.display = 'grid';
+        errBox.style.display = 'none';
+        titleEl.textContent = 'Reset Password';
+        subEl.textContent = 'Request and apply an administrator password reset token';
+      });
+
+      document.getElementById('btnBackToLogin')?.addEventListener('click', () => {
+        forgotPanel.style.display = 'none';
+        loginForm.style.display = 'grid';
+        errBox.style.display = 'none';
+        titleEl.textContent = 'Administrator Login';
+        subEl.textContent = 'NSS Pondicherry University Portal';
+      });
+
+      if (loginForm) {
+        loginForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          errBox.style.display = 'none';
+
+          const username = document.getElementById('adminUsername').value.trim();
+          const password = document.getElementById('adminPassword').value;
+          if (!username || !password) {
+            showAuthAlert('Enter both your administrator username and password.');
+            return;
+          }
+
+          const submitBtn = loginForm.querySelector('button[type="submit"]');
+          const originalText = submitBtn.innerHTML;
+
+          try {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2" aria-hidden="true"></i> Authenticating...';
+
+            const res = await apiFetch('/api/admin/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ username, password })
+            });
+
+            const data = await res.json();
+
+            if (res.ok && data.success) {
+              showToast('Login successful! Redirecting...', 'success');
+              setTimeout(() => { window.location.href = '/admin/dashboard'; }, 600);
+            } else {
+              showAuthAlert(data.message || 'Invalid credentials.');
+              showToast(data.message || 'Invalid credentials.', 'error');
+            }
+          } catch (err) {
+            console.error(err);
+            showAuthAlert('Network error during login. Please try again.');
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalText;
+          }
+        });
+      }
+
+      document.getElementById('forgotRequestForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-
-        const username = document.getElementById('adminUsername').value.trim();
-        const password = document.getElementById('adminPassword').value;
-
-        const submitBtn = loginForm.querySelector('button[type="submit"]');
-        const originalText = submitBtn.innerHTML;
-
+        const identifier = document.getElementById('resetIdentifier').value.trim();
+        if (!identifier) {
+          showAuthAlert('Enter your admin username or email address.');
+          return;
+        }
         try {
-          submitBtn.disabled = true;
-          submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Authenticating...';
-
-          const res = await fetch('/api/admin/login', {
+          const res = await apiFetch('/api/admin/forgot-password', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password })
+            body: JSON.stringify({ identifier })
           });
-
           const data = await res.json();
+          showAuthAlert(data.message || 'Reset request processed.', res.ok);
+        } catch (err) {
+          showAuthAlert('Network error requesting reset token.');
+        }
+      });
 
+      document.getElementById('resetSubmitForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const token = document.getElementById('resetTokenInput').value.trim();
+        const new_password = document.getElementById('resetNewPassword').value;
+        if (!token || !new_password) {
+          showAuthAlert('Enter both the reset token and your new password.');
+          return;
+        }
+        try {
+          const res = await apiFetch('/api/admin/reset-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, new_password })
+          });
+          const data = await res.json();
           if (res.ok && data.success) {
-            showToast('Login successful! Redirecting...', 'success');
-            setTimeout(() => {
-              window.location.href = '/admin/dashboard';
-            }, 700);
+            showAuthAlert(data.message, true);
+            showToast('Password updated! You can now sign in.', 'success');
+            document.getElementById('btnBackToLogin')?.click();
+            showAuthAlert(data.message, true);
           } else {
-            showToast(data.message || 'Invalid credentials.', 'error');
+            showAuthAlert(data.message || 'Could not reset password.');
           }
         } catch (err) {
-          console.error(err);
-          showToast('Network error during login.', 'error');
-        } finally {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalText;
+          showAuthAlert('Network error resetting password.');
         }
       });
     });

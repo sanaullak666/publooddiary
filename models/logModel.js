@@ -12,8 +12,8 @@ const LogModel = {
 
   async getLogs(options = {}) {
     const { search, page = 1, limit = 15 } = options;
-    let whereConditions = [];
-    let params = [];
+    const whereConditions = [];
+    const params = [];
 
     if (search && search.trim() !== '') {
       const term = `%${search.trim()}%`;
@@ -25,24 +25,25 @@ const LogModel = {
 
     const countSql = `SELECT COUNT(*) as total FROM activity_logs ${whereSql}`;
     const [countRows] = await db.query(countSql, params);
-    const totalCount = countRows[0].total || countRows[0]['COUNT(*)'] || 0;
+    const totalCount = Number(countRows[0].total || countRows[0]['COUNT(*)'] || 0);
 
-    const safeLimit = Math.max(1, parseInt(limit, 10) || 15);
-    const offset = Math.max(0, (parseInt(page, 10) - 1) * safeLimit);
+    const safeLimit = Math.min(200, Math.max(1, parseInt(limit, 10) || 15));
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const offset = (safePage - 1) * safeLimit;
 
     const dataSql = `
       SELECT * FROM activity_logs
       ${whereSql}
       ORDER BY created_at DESC
-      LIMIT ${safeLimit} OFFSET ${offset}
+      LIMIT ? OFFSET ?
     `;
 
-    const [rows] = await db.query(dataSql, params);
+    const [rows] = await db.query(dataSql, [...params, safeLimit, offset]);
 
     return {
       logs: rows,
       totalCount,
-      page: parseInt(page, 10),
+      page: safePage,
       totalPages: Math.ceil(totalCount / safeLimit) || 1
     };
   }

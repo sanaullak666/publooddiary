@@ -9,10 +9,11 @@ const donorRoutes = require('./routes/donorRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const { statelessSessionMiddleware } = require('./middleware/statelessSession');
+const { csrfTokenHandler, requireCsrf } = require('./middleware/csrfMiddleware');
 
 const app = express();
 
-// Enable Trust Proxy for Vercel / Reverse Proxy (Fixes express-rate-limit and secure sessions)
+// Enable Trust Proxy for Vercel / Reverse Proxy
 app.set('trust proxy', 1);
 
 // Security Headers with Helmet
@@ -21,7 +22,7 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com"],
         styleSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "https://fonts.gstatic.com"],
         fontSrc: ["'self'", "https://cdnjs.cloudflare.com", "https://fonts.gstatic.com", "data:"],
         imgSrc: ["'self'", "data:", "blob:"],
@@ -31,17 +32,17 @@ app.use(
   })
 );
 
-// CORS configuration
-app.use(cors());
+// Same-origin / configured CORS
+app.use(cors({ origin: true, credentials: true }));
 
 // Body Parsers
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// Stateless Session Middleware (Vercel Serverless Compatible)
+// Stateless Session Middleware
 app.use(statelessSessionMiddleware);
 
-// Disable Caching for all requests (pages, JS, API) to ensure real-time data freshness and prevent browser caching issues
+// Disable Caching for all requests
 app.use((req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
@@ -54,8 +55,10 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(path.join(process.cwd(), 'public')));
 
-// Global API rate limit
+// Global API rate limit + CSRF protection for all mutating API calls
 app.use('/api/', apiLimiter);
+app.get('/api/csrf-token', csrfTokenHandler);
+app.use('/api/', requireCsrf);
 
 // Mount API Routes
 app.use('/api/donors', donorRoutes);
@@ -67,7 +70,7 @@ app.use('/', viewRoutes);
 // 404 Handler
 app.use((req, res) => {
   if (req.xhr || req.headers.accept?.includes('json') || req.path.startsWith('/api/')) {
-    return res.status(404).json({ success: false, message: 'API Endpoint Not Found' });
+    return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'API Endpoint Not Found' });
   }
   const notFoundPath = path.join(__dirname, 'views', '404.html');
   const altNotFoundPath = path.join(process.cwd(), 'views', '404.html');
@@ -86,8 +89,9 @@ app.use((err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
   }
-  res.status(500).json({
+  res.status(err.status || 500).json({
     success: false,
+    code: 'SERVER_ERROR',
     message: 'An unexpected server error occurred.'
   });
 });

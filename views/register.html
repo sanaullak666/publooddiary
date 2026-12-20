@@ -7,7 +7,7 @@
   <title>Donor Registration · PU Blood Diary</title>
   <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=3.0.0">
+  <link rel="stylesheet" href="/css/style.css?v=3.0.2">
 </head>
 <body>
 
@@ -27,20 +27,20 @@
       </a>
 
       <ul class="nav-links">
-        <li><a href="/" class="nav-link"><i class="fas fa-home"></i> Home</a></li>
-        <li><a href="/register" class="nav-link active"><i class="fas fa-heart"></i> Register</a></li>
-        <li><a href="/update-donation" class="nav-link"><i class="fas fa-calendar-alt"></i> Update</a></li>
-        <li><a href="/search" class="nav-link"><i class="fas fa-hand-holding-medical"></i> Request Blood</a></li>
+        <li><a href="/" class="nav-link"><i class="fas fa-home" aria-hidden="true"></i> Home</a></li>
+        <li><a href="/register" class="nav-link active"><i class="fas fa-heart" aria-hidden="true"></i> Register</a></li>
+        <li><a href="/update-donation" class="nav-link"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Update</a></li>
+        <li><a href="/search" class="nav-link"><i class="fas fa-hand-holding-medical" aria-hidden="true"></i> Request Blood</a></li>
       </ul>
 
       <div class="header-controls">
         <button type="button" class="cb-icon-btn" data-cb-theme-toggle aria-label="Switch to dark mode" title="Toggle theme">
-          <i class="fas fa-moon"></i>
+          <i class="fas fa-moon" aria-hidden="true"></i>
         </button>
         <button type="button" class="cb-icon-btn" data-cb-palette-trigger aria-expanded="false" aria-controls="cbAppearancePopover" aria-label="Change colour palette" title="Appearance">
-          <i class="fas fa-palette"></i>
+          <i class="fas fa-palette" aria-hidden="true"></i>
         </button>
-        <button type="button" class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars"></i></button>
+        <button type="button" class="mobile-nav-toggle" aria-label="Toggle Menu"><i class="fas fa-bars" aria-hidden="true"></i></button>
       </div>
     </div>
   </header>
@@ -53,22 +53,53 @@
         <p class="card-subtitle">Join the NSS Pondicherry University emergency blood donor directory.</p>
       </div>
 
-      <form id="donorRegistrationForm">
+      <form id="donorRegistrationForm" novalidate>
+        <!-- Accessible Error Summary -->
+        <div id="formErrorSummary" class="notice-banner" role="alert" tabindex="-1" style="display:none; margin-bottom:18px;"></div>
+
+        <!-- Network Error Retry Container -->
+        <div id="networkRetryBanner" class="notice-banner" role="alert" style="display:none; margin-bottom:18px; justify-content:space-between; align-items:center;"></div>
+
+        <!-- Honeypot anti-spam field -->
+        <div class="sr-only" aria-hidden="true">
+          <label for="website_hp">Leave this field blank</label>
+          <input type="text" id="website_hp" name="website" tabindex="-1" autocomplete="off">
+        </div>
 
         <!-- SECTION 1: Personal & University Details -->
         <div class="form-section-title">
-          <i class="fas fa-user"></i> <span>Personal &amp; University Details</span>
+          <i class="fas fa-user" aria-hidden="true"></i> <span>Personal &amp; University Details</span>
         </div>
 
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label" for="name">Full Name <span class="required">*</span></label>
-            <input type="text" id="name" name="name" class="form-control" placeholder="Enter your Name" required>
+            <input type="text" id="name" name="name" class="form-control" placeholder="Enter your full name" autocomplete="name" maxlength="60" aria-describedby="name-hint name-error" required>
+            <span id="name-hint" class="form-hint">2–60 characters; letters, spaces, periods, apostrophes, or hyphens only.</span>
+            <div id="name-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="date_of_birth">Date of Birth <span class="required">*</span></label>
+            <input type="date" id="date_of_birth" name="date_of_birth" class="form-control" autocomplete="bday" aria-describedby="dob-hint date_of_birth-error" required>
+            <span id="dob-hint" class="form-hint">Eligible donor age: 18 to 65 years.</span>
+            <div id="date_of_birth-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="gender">Gender <span class="required">*</span></label>
+            <select id="gender" name="gender" class="form-select" autocomplete="sex" aria-describedby="gender-error" required>
+              <option value="">-- Select Gender --</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+            <div id="gender-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="blood_group">Blood Group <span class="required">*</span></label>
-            <select id="blood_group" name="blood_group" class="form-select" required>
+            <select id="blood_group" name="blood_group" class="form-select" aria-describedby="blood_group-error" required>
               <option value="">-- Select Blood Group --</option>
               <option value="A+">A+</option>
               <option value="A-">A-</option>
@@ -81,75 +112,116 @@
               <option value="Bombay Blood Group (hh)">Bombay Blood Group (hh)</option>
               <option value="Rh-null (Rare)">Rh-null (Rare)</option>
             </select>
+            <div id="blood_group-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="weight_kg">Weight (kg) <span class="required">*</span></label>
+            <input type="number" id="weight_kg" name="weight_kg" class="form-control" placeholder="e.g. 58" min="30" max="250" step="0.5" inputmode="decimal" aria-describedby="weight-hint weight_kg-error" required>
+            <span id="weight-hint" class="form-hint">Minimum 50 kg required to donate blood.</span>
+            <div id="weight_kg-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="register_number">University Register Number <span class="required">*</span></label>
-            <input type="text" id="register_number" name="register_number" class="form-control" placeholder="e.g. 25MCA00PY0085" required>
-            <span class="form-hint">Must be unique to your student account.</span>
+            <input type="text" id="register_number" name="register_number" class="form-control" placeholder="e.g. 25MCA00PY0085" aria-describedby="reg-hint register_number-error" required>
+            <span id="reg-hint" class="form-hint">Must be unique to your university profile.</span>
+            <div id="register_number-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="department">Department / Programme <span class="required">*</span></label>
+            <select id="department" name="department" class="form-select" aria-describedby="department-error" required>
+              <option value="">Loading departments...</option>
+            </select>
+            <div id="department-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="last_donated_date">Last Blood Donated Date</label>
-            <input type="date" id="last_donated_date" name="last_donated_date" class="form-control">
-            <span class="form-hint">Leave blank if you have never donated blood.</span>
-          </div>
-
-          <div class="form-group full-width">
-            <label class="form-label" for="department">Department / Programme <span class="required">*</span></label>
-            <select id="department" name="department" class="form-select" required>
-              <option value="">Loading departments...</option>
-            </select>
+            <input type="date" id="last_donated_date" name="last_donated_date" class="form-control" aria-describedby="last-donated-hint last_donated_date-error lastDonationEligibilityNote">
+            <span id="last-donated-hint" class="form-hint">Leave blank if you have never donated blood.</span>
+            <div id="last_donated_date-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="lastDonationEligibilityNote" class="form-hint" role="status" style="display:none;"></div>
           </div>
         </div>
 
         <!-- SECTION 2: Contact & Location Details -->
         <div class="form-section-title">
-          <i class="fas fa-address-book"></i> <span>Contact &amp; Location Details</span>
+          <i class="fas fa-address-book" aria-hidden="true"></i> <span>Contact &amp; Location Details</span>
         </div>
 
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label" for="contact_number">Contact Number <span class="required">*</span></label>
-            <input type="tel" id="contact_number" name="contact_number" class="form-control" placeholder="10-digit Mobile Number" pattern="[6-9]\d{9}" required>
-            <span class="form-hint">Valid Indian 10-digit mobile number.</span>
+            <label class="form-label" for="contact_number">Mobile Number <span class="required">*</span></label>
+            <input type="tel" id="contact_number" name="contact_number" class="form-control" placeholder="10-digit mobile or +91..." autocomplete="tel-national" inputmode="tel" aria-describedby="phone-hint contact_number-error" required>
+            <span id="phone-hint" class="form-hint">10 digits starting with 6–9 (optional +91 prefix).</span>
+            <div id="contact_number-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="alt_contact_number">Alternative Contact Number</label>
-            <input type="tel" id="alt_contact_number" name="alt_contact_number" class="form-control" placeholder="Optional 10-digit number" pattern="[6-9]\d{9}">
+            <input type="tel" id="alt_contact_number" name="alt_contact_number" class="form-control" placeholder="Optional 10-digit mobile" autocomplete="tel" inputmode="tel" aria-describedby="alt_contact_number-error">
+            <div id="alt_contact_number-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group full-width">
+            <label class="form-label" for="email">Email Address <span class="required">*</span></label>
+            <input type="email" id="email" name="email" class="form-control" placeholder="e.g. name@pondiuni.edu.in" autocomplete="email" aria-describedby="email-error" required>
+            <div id="email-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group full-width">
+            <label class="form-label" for="address">Residential / Hostel Address <span class="required">*</span></label>
+            <input type="text" id="address" name="address" class="form-control" placeholder="Hostel room / Street address" autocomplete="street-address" maxlength="250" aria-describedby="address-error" required>
+            <div id="address-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="email">Email Address <span class="required">*</span></label>
-            <input type="email" id="email" name="email" class="form-control" placeholder="e.g. name@pondiuni.edu.in" required>
+            <label class="form-label" for="city">City / Town <span class="required">*</span></label>
+            <input type="text" id="city" name="city" class="form-control" placeholder="e.g. Puducherry" autocomplete="address-level2" maxlength="80" aria-describedby="city-error" required>
+            <div id="city-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="district">District <span class="required">*</span></label>
+            <input type="text" id="district" name="district" class="form-control" placeholder="e.g. Pondicherry" maxlength="80" aria-describedby="district-error" required>
+            <div id="district-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="state_ut">State / Union Territory <span class="required">*</span></label>
-            <select id="state_ut" name="state_ut" class="form-select" required>
+            <select id="state_ut" name="state_ut" class="form-select" autocomplete="address-level1" aria-describedby="state_ut-error" required>
               <option value="">Loading States...</option>
             </select>
+            <div id="state_ut-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="pin_code">PIN Code <span class="required">*</span></label>
+            <input type="text" id="pin_code" name="pin_code" class="form-control" placeholder="6-digit PIN (e.g. 605014)" maxlength="6" inputmode="numeric" autocomplete="postal-code" aria-describedby="pin_code-error" required>
+            <div id="pin_code-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group full-width">
-            <label class="form-label">Languages Known <span class="required">*</span></label>
-            <div id="languagesContainer" class="language-selector">
+            <label class="form-label" id="languagesLabel">Languages Known <span class="required">*</span></label>
+            <div id="languagesContainer" class="language-selector" role="group" aria-labelledby="languagesLabel" aria-describedby="languages-error">
               <!-- Dynamically populated -->
             </div>
             <span class="form-hint">Select all languages you can communicate in.</span>
+            <div id="languages-error" data-error-for="languages" class="form-hint text-danger" role="alert" style="display:none;"></div>
           </div>
         </div>
 
         <!-- SECTION 3: Health & Medical Screening -->
         <div class="form-section-title">
-          <i class="fas fa-notes-medical"></i> <span>Health &amp; Medical Screening</span>
+          <i class="fas fa-notes-medical" aria-hidden="true"></i> <span>Health &amp; Medical Screening</span>
         </div>
 
         <div class="form-grid">
           <div class="form-group full-width">
             <label class="form-label">Do you have any regular health problem?</label>
-            <div class="radio-group">
+            <div class="radio-group" role="radiogroup" aria-label="Regular health problem">
               <label class="radio-label">
                 <input type="radio" name="has_health_problem" value="1">
                 <span>Yes</span>
@@ -161,13 +233,14 @@
             </div>
             <div id="healthProblemBox" class="conditional-box">
               <label class="form-label" for="health_problem_details">Please specify the health problem <span class="required">*</span></label>
-              <input type="text" id="health_problem_details" name="health_problem_details" class="form-control" placeholder="Describe health condition...">
+              <input type="text" id="health_problem_details" name="health_problem_details" class="form-control" placeholder="Describe health condition..." aria-describedby="health_problem_details-error">
+              <div id="health_problem_details-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
             </div>
           </div>
 
           <div class="form-group full-width">
             <label class="form-label">Are you taking any regular medicine?</label>
-            <div class="radio-group">
+            <div class="radio-group" role="radiogroup" aria-label="Taking regular medicine">
               <label class="radio-label">
                 <input type="radio" name="has_regular_medicine" value="1">
                 <span>Yes</span>
@@ -179,13 +252,14 @@
             </div>
             <div id="medicineBox" class="conditional-box">
               <label class="form-label" for="medicine_details">Please specify the medicine <span class="required">*</span></label>
-              <input type="text" id="medicine_details" name="medicine_details" class="form-control" placeholder="Specify medicine names...">
+              <input type="text" id="medicine_details" name="medicine_details" class="form-control" placeholder="Specify medicine names..." aria-describedby="medicine_details-error">
+              <div id="medicine_details-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
             </div>
           </div>
 
           <div class="form-group full-width">
             <label class="form-label">Do you consume alcohol or any other substances regularly?</label>
-            <div class="radio-group">
+            <div class="radio-group" role="radiogroup" aria-label="Consumes alcohol or substances">
               <label class="radio-label">
                 <input type="radio" name="consumes_alcohol_substance" value="1">
                 <span>Yes</span>
@@ -196,26 +270,33 @@
               </label>
             </div>
             <span class="form-hint">Responses are strictly confidential and visible only to authorized administrators.</span>
+            <div id="screeningEligibilityNote" class="notice-banner" role="status" style="display:none; margin-top:10px;"></div>
           </div>
         </div>
 
-        <!-- SECTION 4: Declaration -->
+        <!-- SECTION 4: Privacy Notice & Consent Declaration -->
         <div class="form-section-title">
-          <i class="fas fa-file-contract"></i> <span>Declaration</span>
+          <i class="fas fa-file-contract" aria-hidden="true"></i> <span>Privacy Notice &amp; Consent</span>
         </div>
 
         <div class="declaration-box">
-          <p>"I hereby declare that the information provided above is accurate to the best of my knowledge."</p>
+          <p>
+            <strong>Privacy Notice:</strong> Your contact details and medical screening responses are stored solely for voluntary blood donation coordination by NSS Pondicherry University and are never published publicly. Low-privilege viewers cannot access your contact or medical details.
+          </p>
+          <p>
+            "I hereby declare that the information provided above is accurate to the best of my knowledge and I consent to NSS Pondicherry University contacting me for emergency blood donation requests."
+          </p>
           <label class="checkbox-label">
-            <input type="checkbox" id="declaration_agreed" name="declaration_agreed" required>
-            <strong>I Agree</strong>
+            <input type="checkbox" id="declaration_agreed" name="declaration_agreed" aria-describedby="declaration_agreed-error" required>
+            <strong>I Agree &amp; Give Consent</strong>
           </label>
+          <div id="declaration_agreed-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
         </div>
 
         <div class="form-submit">
           <a href="/" class="btn btn-secondary">Cancel</a>
-          <button type="submit" class="btn btn-soft-red">
-            <i class="fas fa-paper-plane"></i> Register Donor
+          <button type="submit" id="registerSubmitBtn" class="btn btn-soft-red">
+            <i class="fas fa-paper-plane" aria-hidden="true"></i> Register Donor
           </button>
         </div>
       </form>
@@ -229,13 +310,14 @@
       <img src="/images/pondilogo.png" alt="PU Logo" class="footer-logo-img">
       <img src="/images/40yearslogo.jpg" alt="40 Years Logo" class="footer-logo-img" style="border-radius:4px;">
     </div>
-    <div class="footer-brand"><i class="fas fa-droplet"></i> PU Blood Diary</div>
+    <div class="footer-brand"><i class="fas fa-droplet" aria-hidden="true"></i> PU Blood Diary</div>
     <div class="footer-tagline">An initiative by NSS Pondicherry University</div>
     <div class="footer-copyright">&copy; NSS Pondicherry University. All Rights Reserved.</div>
   </footer>
 
-  <script src="/js/corbel-ui.js?v=3.0.0"></script>
-  <script src="/js/main.js?v=1.0.2"></script>
-  <script src="/js/register.js?v=1.0.2"></script>
+  <script src="/js/corbel-ui.js?v=3.0.2"></script>
+  <script src="/js/shared-validator.js?v=1.0.0"></script>
+  <script src="/js/main.js?v=2.0.2"></script>
+  <script src="/js/register.js?v=2.0.2"></script>
 </body>
 </html>
