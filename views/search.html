@@ -7,7 +7,7 @@
   <title>Request Blood Donor · PU Blood Diary</title>
   <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=3.0.2">
+  <link rel="stylesheet" href="/css/style.css?v=4.1.0">
 </head>
 <body>
 
@@ -63,7 +63,7 @@
           <label class="form-label" for="reqBloodGroup">
             Select Required Blood Group <span class="required">*</span>
           </label>
-          <select id="reqBloodGroup" class="form-select" required>
+          <select id="reqBloodGroup" class="form-select" data-ui-blood-chips="true" required>
             <option value="">-- Choose Required Blood Group --</option>
             <option value="A+">A+</option>
             <option value="A-">A-</option>
@@ -79,15 +79,15 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="reqDepartment">Department / Location (Optional)</label>
-          <select id="reqDepartment" class="form-select">
+          <label class="form-label" for="reqDepartment">Department / Location <span class="ui-optional">(optional)</span></label>
+          <select id="reqDepartment" class="form-select" data-searchable="true">
             <option value="">All Departments (Optional)</option>
           </select>
         </div>
 
-        <div class="form-group">
-          <label class="form-label" for="reqNotes">Emergency Details / Requirement Note (Optional)</label>
-          <input type="text" id="reqNotes" class="form-control" placeholder="e.g., 2 units needed urgently at PIMS hospital">
+        <div class="form-group full-width">
+          <label class="form-label" for="reqNotes">Emergency Details / Requirement Note <span class="ui-optional">(optional)</span></label>
+          <textarea id="reqNotes" class="form-control" maxlength="250" rows="3" placeholder="e.g., 2 units needed urgently at PIMS hospital"></textarea>
         </div>
       </form>
 
@@ -121,8 +121,9 @@
     <div class="footer-copyright">&copy; NSS Pondicherry University. All Rights Reserved.</div>
   </footer>
 
-  <script src="/js/corbel-ui.js?v=3.0.2"></script>
-  <script src="/js/main.js?v=2.0.2"></script>
-  <script src="/js/search.js?v=2.0.2"></script>
+  <script src="/js/corbel-ui.js?v=4.1.0"></script>
+  <script src="/js/main.js?v=4.1.0"></script>
+  <script src="/js/ui-controls.js?v=4.1.0"></script>
+  <script src="/js/search.js?v=4.1.0"></script>
 </body>
 </html>

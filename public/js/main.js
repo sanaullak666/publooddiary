@@ -156,33 +156,39 @@ document.addEventListener('DOMContentLoaded', () => {
   getCsrfToken().catch(() => {});
 });
 
-// Global Toast System (CSP & XSS safe)
+// Global Toast System (CSP & XSS safe — 4 variants: success, error, warning, info)
 function showToast(message, type = 'success') {
+  const normalizedType = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'info';
   let container = document.querySelector('.toast-container');
   if (!container) {
     container = document.createElement('div');
     container.className = 'toast-container';
     container.setAttribute('aria-live', 'polite');
+    container.setAttribute('aria-atomic', 'false');
     document.body.appendChild(container);
   }
 
   const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
-  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  toast.className = `toast ${normalizedType}`;
+  toast.setAttribute('role', normalizedType === 'error' || normalizedType === 'warning' ? 'alert' : 'status');
 
-  const iconHtml = type === 'success'
-    ? '<i class="fas fa-check-circle text-success" aria-hidden="true" style="font-size:1.2rem;"></i>'
-    : '<i class="fas fa-exclamation-triangle text-danger" aria-hidden="true" style="font-size:1.2rem;"></i>';
+  const metaMap = {
+    success: { icon: 'fa-check-circle', title: 'Success' },
+    error: { icon: 'fa-exclamation-circle', title: 'Error' },
+    warning: { icon: 'fa-exclamation-triangle', title: 'Warning' },
+    info: { icon: 'fa-info-circle', title: 'Info' }
+  };
+  const meta = metaMap[normalizedType];
 
   toast.innerHTML = `
-    <div style="display:flex; align-items:center; gap:10px;">
-      ${iconHtml}
+    <div class="toast-body">
+      <i class="fas ${meta.icon} toast-icon" aria-hidden="true"></i>
       <div>
-        <strong style="font-size:0.9rem;">${type === 'success' ? 'Success' : 'Notice'}</strong>
-        <p style="margin-top:1px; font-size:0.88rem;">${escapeHtml(message)}</p>
+        <strong class="toast-title">${meta.title}</strong>
+        <p class="toast-message">${escapeHtml(message)}</p>
       </div>
     </div>
-    <button type="button" class="toast-close-btn" aria-label="Dismiss notification" style="background:none; border:none; color:inherit; cursor:pointer; font-size:1.1rem; opacity:0.6;">&times;</button>
+    <button type="button" class="toast-close-btn" aria-label="Dismiss notification">&times;</button>
   `;
 
   toast.querySelector('.toast-close-btn')?.addEventListener('click', () => toast.remove());
@@ -190,14 +196,58 @@ function showToast(message, type = 'success') {
 
   setTimeout(() => {
     toast.style.opacity = '0';
-    toast.style.transition = 'opacity 0.4s ease';
-    setTimeout(() => toast.remove(), 400);
+    toast.style.transition = 'opacity 0.35s ease';
+    setTimeout(() => toast.remove(), 360);
   }, 4800);
 }
 window.showToast = showToast;
 
-// Global Modal / Sheet System
-function showModal({ title, body, footerButtons = [] }) {
+// Global Modal / Sheet System (Focus Trap + Escape + Mobile Bottom Sheet + Centered Confirm)
+let previousModalFocusEl = null;
+
+function getModalFocusable(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll(
+    'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not(.ui-native-hidden), select:not([disabled]):not(.ui-native-hidden), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )).filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+}
+
+function handleModalKeydown(e) {
+  const backdrop = document.getElementById('globalModalBackdrop');
+  if (!backdrop || !backdrop.classList.contains('active')) return;
+
+  if (e.key === 'Escape') {
+    if (window.UiControls && typeof window.UiControls.closeActiveFloating === 'function') {
+      if (window.UiControls.closeActiveFloating()) {
+        e.stopPropagation();
+        return;
+      }
+    }
+    e.preventDefault();
+    closeModal();
+    return;
+  }
+
+  if (e.key === 'Tab') {
+    const content = backdrop.querySelector('.modal-content');
+    const focusables = getModalFocusable(content);
+    if (focusables.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !content.contains(document.activeElement))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+}
+
+function showModal({ title, body, footerButtons = [], centered = false }) {
   let backdrop = document.getElementById('globalModalBackdrop');
   if (!backdrop) {
     backdrop = document.createElement('div');
@@ -210,7 +260,7 @@ function showModal({ title, body, footerButtons = [] }) {
       <div class="modal-content">
         <div class="modal-header">
           <h3 class="modal-title" id="globalModalTitle">Modal Title</h3>
-          <button type="button" class="modal-close" aria-label="Close">&times;</button>
+          <button type="button" class="modal-close" aria-label="Close modal">&times;</button>
         </div>
         <div class="modal-body" id="globalModalBody"></div>
         <div class="modal-footer" id="globalModalFooter"></div>
@@ -218,10 +268,18 @@ function showModal({ title, body, footerButtons = [] }) {
     `;
     backdrop.querySelector('.modal-close')?.addEventListener('click', closeModal);
     document.body.appendChild(backdrop);
+    document.addEventListener('keydown', handleModalKeydown);
   }
 
+  if (!backdrop.classList.contains('active') && document.activeElement instanceof HTMLElement) {
+    previousModalFocusEl = document.activeElement;
+  }
+
+  backdrop.classList.toggle('is-centered', Boolean(centered));
   document.getElementById('globalModalTitle').textContent = title;
-  document.getElementById('globalModalBody').innerHTML = body;
+  const bodyEl = document.getElementById('globalModalBody');
+  bodyEl.innerHTML = body;
+  bodyEl.scrollTop = 0;
 
   const footerEl = document.getElementById('globalModalFooter');
   footerEl.innerHTML = '';
@@ -231,7 +289,7 @@ function showModal({ title, body, footerButtons = [] }) {
     b.type = 'button';
     b.className = `btn ${btn.class || 'btn-secondary'}`;
     b.innerHTML = btn.text;
-    b.onclick = () => btn.onClick(closeModal);
+    b.onclick = () => btn.onClick(closeModal, b);
     footerEl.appendChild(b);
   });
 
@@ -244,16 +302,72 @@ function showModal({ title, body, footerButtons = [] }) {
     footerEl.appendChild(closeBtn);
   }
 
+  if (window.UiControls && typeof window.UiControls.enhanceAll === 'function') {
+    window.UiControls.enhanceAll(backdrop);
+  }
+
   backdrop.classList.add('active');
   setTimeout(() => backdrop.querySelector('.modal-close')?.focus(), 50);
 }
 window.showModal = showModal;
 
 function closeModal() {
+  if (window.UiControls && typeof window.UiControls.closeActiveFloating === 'function') {
+    window.UiControls.closeActiveFloating();
+  }
   const backdrop = document.getElementById('globalModalBackdrop');
   if (backdrop) backdrop.classList.remove('active');
+  if (previousModalFocusEl && typeof previousModalFocusEl.focus === 'function' && document.contains(previousModalFocusEl)) {
+    const toFocus = previousModalFocusEl;
+    previousModalFocusEl = null;
+    setTimeout(() => toFocus.focus(), 30);
+  }
 }
 window.closeModal = closeModal;
+
+function confirmModal({ title = 'Confirm Action', message = '', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, onConfirm }) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    showModal({
+      title,
+      centered: true,
+      body: `<div class="ui-alert ${danger ? 'ui-alert-error' : 'ui-alert-warning'}"><i class="fas ${danger ? 'fa-exclamation-triangle' : 'fa-question-circle'}" aria-hidden="true"></i><div>${message}</div></div>`,
+      footerButtons: [
+        {
+          text: cancelText,
+          class: 'btn-secondary',
+          onClick: (close) => { close(); finish(false); }
+        },
+        {
+          text: confirmText,
+          class: danger ? 'btn-danger' : 'btn-primary',
+          onClick: async (close, btn) => {
+            if (typeof onConfirm === 'function') {
+              if (window.UiControls) window.UiControls.setButtonLoading(btn, true, 'Working...');
+              try {
+                await onConfirm();
+                close();
+                finish(true);
+              } catch (err) {
+                if (window.UiControls) window.UiControls.setButtonLoading(btn, false);
+                showToast(err?.message || 'Action failed.', 'error');
+              }
+            } else {
+              close();
+              finish(true);
+            }
+          }
+        }
+      ]
+    });
+  });
+}
+window.confirmModal = confirmModal;
 
 function formatDate(dateStr) {
   if (!dateStr || dateStr === 'Never') return 'Never';
@@ -367,12 +481,13 @@ function createFormValidator(form, {
     }
 
     if (errEl) {
+      errEl.classList.add('ui-error');
       if (message) {
+        errEl.classList.remove('is-collapsed');
         errEl.style.display = 'flex';
-        errEl.style.alignItems = 'center';
-        errEl.style.gap = '6px';
         errEl.innerHTML = `<i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
       } else {
+        errEl.classList.add('is-collapsed');
         errEl.style.display = 'none';
         errEl.innerHTML = '';
       }
@@ -381,6 +496,7 @@ function createFormValidator(form, {
 
   function renderSummary(errorList) {
     if (!summaryEl) return;
+    summaryEl.classList.add('ui-alert', 'ui-alert-error');
     if (!errorList || errorList.length === 0) {
       summaryEl.style.display = 'none';
       summaryEl.innerHTML = '';
@@ -390,10 +506,10 @@ function createFormValidator(form, {
     const itemsHtml = errorList.map(({ field, message }) => {
       const targetEl = getFieldEl(field);
       const targetId = targetEl?.id || '';
-      return `<li><a href="#${escapeHtml(targetId)}" data-focus-field="${escapeHtml(field)}" style="text-decoration:underline; font-weight:600;">${escapeHtml(message)}</a></li>`;
+      return `<li><a href="#${escapeHtml(targetId)}" data-focus-field="${escapeHtml(field)}" style="text-decoration:underline; font-weight:600; color:inherit;">${escapeHtml(message)}</a></li>`;
     }).join('');
     summaryEl.innerHTML = `
-      <i class="fas fa-exclamation-triangle text-danger" aria-hidden="true"></i>
+      <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
       <div>
         <strong>Please fix ${errorList.length} ${errorList.length === 1 ? 'issue' : 'issues'} before continuing:</strong>
         <ul style="margin:6px 0 0 18px; display:grid; gap:4px; font-size:0.88rem;">${itemsHtml}</ul>
@@ -466,8 +582,9 @@ function createFormValidator(form, {
         firstEl.focus();
       }
     } else if (fallbackMessage && summaryEl) {
+      summaryEl.classList.add('ui-alert', 'ui-alert-error');
       summaryEl.style.display = 'flex';
-      summaryEl.innerHTML = `<i class="fas fa-exclamation-triangle text-danger" aria-hidden="true"></i><div><strong>Unable to submit:</strong> ${escapeHtml(fallbackMessage)}</div>`;
+      summaryEl.innerHTML = `<i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div><strong>Unable to submit:</strong> ${escapeHtml(fallbackMessage)}</div>`;
       safeScrollIntoView(summaryEl, 'nearest');
     }
   }

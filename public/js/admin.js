@@ -31,12 +31,36 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (filterForm) {
     filterForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      renderActiveFilterChips();
       loadDonors(1);
     });
     filterForm.addEventListener('reset', () => {
-      setTimeout(() => loadDonors(1), 50);
+      setTimeout(() => {
+        renderActiveFilterChips();
+        loadDonors(1);
+      }, 50);
     });
   }
+
+  // Upgrade all dashboard form controls, chips, searchable selects & date range presets
+  if (window.UiControls) {
+    window.UiControls.enhanceAll(document);
+    window.UiControls.initDateRangePresets(
+      document.getElementById('adminFilterDateStart'),
+      document.getElementById('adminFilterDateEnd'),
+      document.getElementById('adminDateRangePresets')
+    );
+    window.UiControls.initDateRangePresets(
+      document.getElementById('logDateStart'),
+      document.getElementById('logDateEnd'),
+      document.getElementById('logDateRangePresets')
+    );
+    window.UiControls.trackDirtyForm(
+      document.getElementById('adminTabAddDonorForm'),
+      document.getElementById('tabAddDirtyStatus')
+    );
+  }
+  renderActiveFilterChips();
 
   document.getElementById('adminTabAddDonorForm')?.addEventListener('submit', handleTabAddDonorSubmit);
   document.getElementById('createAdminUserForm')?.addEventListener('submit', handleCreateAdminUser);
@@ -84,6 +108,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('logSearchInput')?.addEventListener('input', () => loadAuditLogs(1));
+  document.getElementById('logDateStart')?.addEventListener('change', () => loadAuditLogs(1));
+  document.getElementById('logDateEnd')?.addEventListener('change', () => loadAuditLogs(1));
   document.getElementById('btnSearchLogs')?.addEventListener('click', () => loadAuditLogs(1));
 
   document.querySelectorAll('.btn-back-directory').forEach(btn => {
@@ -112,25 +138,137 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('btnClearBulkSelection')?.addEventListener('click', () => {
     selectedDonorIds.clear();
-    document.querySelectorAll('.row-select-cb, #selectAllDonors').forEach(cb => { cb.checked = false; });
+    document.querySelectorAll('.row-select-cb, #selectAllDonors').forEach(cb => {
+      cb.checked = false;
+      cb.indeterminate = false;
+    });
     updateBulkBar();
   });
 
   document.getElementById('btnApplyBulkAction')?.addEventListener('click', handleBulkActionClick);
 
-  // Table Event Delegation (Row actions + Checkboxes)
+  // Table Event Delegation (Row actions, inline switch, row menu + Checkboxes)
+  let openRowDropdown = null;
+  let openRowTrigger = null;
+  function closeRowDropdown(restoreFocus = false) {
+    if (openRowDropdown) {
+      openRowDropdown.remove();
+      openRowDropdown = null;
+    }
+    if (restoreFocus && openRowTrigger) {
+      openRowTrigger.focus();
+    }
+    openRowTrigger = null;
+  }
+  document.addEventListener('click', (e) => {
+    if (openRowDropdown && !e.target.closest('.ui-row-dropdown') && !e.target.closest('.ui-row-menu-btn')) {
+      closeRowDropdown(false);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && openRowDropdown) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeRowDropdown(true);
+    }
+  });
+  window.addEventListener('resize', () => closeRowDropdown(false));
+
   const tbody = document.getElementById('donorsTableBody');
   if (tbody) {
-    tbody.addEventListener('change', (e) => {
+    tbody.addEventListener('change', async (e) => {
       const cb = e.target.closest('.row-select-cb');
-      if (!cb) return;
-      const id = Number(cb.dataset.id);
-      if (cb.checked) selectedDonorIds.add(id);
-      else selectedDonorIds.delete(id);
-      updateBulkBar();
+      if (cb) {
+        const id = Number(cb.dataset.id);
+        if (cb.checked) selectedDonorIds.add(id);
+        else selectedDonorIds.delete(id);
+        updateBulkBar();
+        return;
+      }
+      const sw = e.target.closest('.row-active-switch');
+      if (sw) {
+        const id = sw.dataset.id;
+        const nextActive = sw.checked ? 1 : 0;
+        sw.disabled = true;
+        try {
+          const r = await apiFetch(`/api/admin/donors/${id}/status`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_active: nextActive })
+          });
+          const resp = await r.json();
+          if (r.ok && resp.success) {
+            showToast(`Donor ${nextActive ? 'activated' : 'deactivated'}.`, 'success');
+            loadDonors(currentPage);
+            window.refreshAdminOverview?.();
+          } else {
+            sw.checked = !sw.checked;
+            showToast(resp.message || 'Status update failed.', 'error');
+          }
+        } catch (err) {
+          sw.checked = !sw.checked;
+          showToast('Network error updating donor status.', 'error');
+        } finally {
+          sw.disabled = false;
+        }
+      }
     });
 
-    tbody.addEventListener('click', (e) => {
+    tbody.addEventListener('click', async (e) => {
+      const menuBtn = e.target.closest('.ui-row-menu-btn');
+      if (menuBtn) {
+        e.stopPropagation();
+        const id = menuBtn.dataset.id;
+        const name = menuBtn.dataset.name;
+        const status = menuBtn.dataset.status;
+        closeRowDropdown(false);
+        openRowTrigger = menuBtn;
+        const menu = document.createElement('div');
+        menu.className = 'ui-row-dropdown';
+        menu.setAttribute('role', 'menu');
+        menu.innerHTML = `
+          ${status !== 'approved' ? `<button type="button" role="menuitem" data-rm-action="approve"><i class="fas fa-check text-success" aria-hidden="true"></i> Approve Donor</button>` : ''}
+          ${status !== 'rejected' ? `<button type="button" role="menuitem" data-rm-action="reject"><i class="fas fa-ban text-warning" aria-hidden="true"></i> Reject Donor</button>` : ''}
+          <button type="button" role="menuitem" data-rm-action="edit"><i class="fas fa-edit" aria-hidden="true"></i> Edit Record</button>
+          ${canDeleteOrManageTeam() ? `<button type="button" role="menuitem" class="is-danger" data-rm-action="delete"><i class="fas fa-trash" aria-hidden="true"></i> Archive Donor</button>` : ''}
+        `;
+        document.body.appendChild(menu);
+        const rect = menuBtn.getBoundingClientRect();
+        const mw = menu.offsetWidth || 180;
+        const mh = menu.offsetHeight || 140;
+        const top = rect.bottom + 6 + mh > window.innerHeight ? Math.max(8, rect.top - mh - 6) : rect.bottom + 6;
+        const left = Math.max(8, Math.min(rect.right - mw, window.innerWidth - mw - 8));
+        menu.style.top = `${top}px`;
+        menu.style.left = `${left}px`;
+        openRowDropdown = menu;
+
+        menu.addEventListener('click', async (me) => {
+          const item = me.target.closest('[data-rm-action]');
+          if (!item) return;
+          const act = item.dataset.rmAction;
+          closeRowDropdown();
+          if (act === 'edit') editDonorRecord(id);
+          else if (act === 'delete') confirmDeleteDonor(id, name);
+          else if (act === 'approve' || act === 'reject') {
+            const nextStatus = act === 'approve' ? 'approved' : 'rejected';
+            const r = await apiFetch(`/api/admin/donors/${id}/status`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ approval_status: nextStatus })
+            });
+            const resp = await r.json();
+            if (r.ok && resp.success) {
+              showToast(`Donor marked as ${nextStatus}.`, 'success');
+              loadDonors(currentPage);
+              window.refreshAdminOverview?.();
+            } else {
+              showToast(resp.message || 'Status update failed.', 'error');
+            }
+          }
+        });
+        return;
+      }
+
       const btn = e.target.closest('button[data-action]');
       if (!btn) return;
       const action = btn.dataset.action;
@@ -402,11 +540,88 @@ function renderStatusBadges(d) {
   </div>`;
 }
 
+function renderActiveFilterChips() {
+  const container = document.getElementById('activeFilterChips');
+  const form = document.getElementById('adminFilterForm');
+  if (!container || !form) return;
+
+  const chipSpecs = [
+    { id: 'adminSearchInput', label: 'Search' },
+    { id: 'adminFilterBloodGroup', label: 'Blood' },
+    { id: 'adminFilterDept', label: 'Dept' },
+    { id: 'adminFilterCity', label: 'City' },
+    { id: 'adminFilterState', label: 'State' },
+    { id: 'adminFilterEligibility', label: 'Eligibility' },
+    { id: 'adminFilterApproval', label: 'Approval' },
+    { id: 'adminFilterActive', label: 'Status', fmt: (v) => (v === '1' ? 'Active' : 'Inactive') },
+    { id: 'adminFilterLanguage', label: 'Language' },
+    { id: 'adminFilterHealth', label: 'Health Problem', fmt: (v) => (v === '1' ? 'Yes' : 'No') },
+    { id: 'adminFilterMedicine', label: 'Medicine', fmt: (v) => (v === '1' ? 'Yes' : 'No') },
+    { id: 'adminFilterSubstance', label: 'Substance', fmt: (v) => (v === '1' ? 'Yes' : 'No') },
+    { id: 'adminFilterDateStart', label: 'From' },
+    { id: 'adminFilterDateEnd', label: 'To' }
+  ];
+
+  const active = [];
+  chipSpecs.forEach(spec => {
+    const el = document.getElementById(spec.id);
+    if (!el) return;
+    const val = (el.value || '').trim();
+    if (val !== '') {
+      const displayVal = spec.fmt ? spec.fmt(val) : val;
+      active.push({ id: spec.id, label: spec.label, value: displayVal });
+    }
+  });
+
+  if (active.length === 0) {
+    container.style.display = 'none';
+    container.innerHTML = '';
+    return;
+  }
+
+  container.style.display = 'flex';
+  container.innerHTML = `
+    <span class="cb-faint" style="font-size:12px; font-weight:600;">Active filters:</span>
+    ${active.map(c => `
+      <span class="ui-chip">
+        <span><strong>${escapeHtml(c.label)}:</strong> ${escapeHtml(c.value)}</span>
+        <button type="button" data-clear-filter="${escapeHtml(c.id)}" aria-label="Remove ${escapeHtml(c.label)} filter">&times;</button>
+      </span>
+    `).join('')}
+    <button type="button" id="btnClearAllFilterChips" class="btn btn-sm btn-ghost">Clear all</button>
+  `;
+
+  container.querySelectorAll('[data-clear-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const el = document.getElementById(btn.dataset.clearFilter);
+      if (el) {
+        el.value = '';
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      renderActiveFilterChips();
+      loadDonors(1);
+    });
+  });
+
+  document.getElementById('btnClearAllFilterChips')?.addEventListener('click', () => {
+    form.reset();
+    document.getElementById('adminDateRangePresets')?.querySelectorAll('.ui-preset-btn').forEach(b => b.classList.remove('is-active'));
+    setTimeout(() => {
+      renderActiveFilterChips();
+      loadDonors(1);
+    }, 30);
+  });
+}
+
 function renderDonorsTable(donors) {
   const tbody = document.getElementById('donorsTableBody');
   const selectAllEl = document.getElementById('selectAllDonors');
   if (!tbody) return;
-  if (selectAllEl) selectAllEl.checked = false;
+  if (selectAllEl) {
+    selectAllEl.checked = false;
+    selectAllEl.indeterminate = false;
+  }
 
   if (donors.length === 0) {
     tbody.innerHTML = `
@@ -432,7 +647,12 @@ function renderDonorsTable(donors) {
     return `
       <tr>
         <td>
-          ${writable ? `<input type="checkbox" class="row-select-cb" data-id="${d.id}" ${checked} aria-label="Select ${escapeHtml(d.name)}">` : ''}
+          ${writable ? `
+            <label class="ui-check-wrap" style="min-height:auto; justify-content:center;">
+              <input type="checkbox" class="ui-check-input row-select-cb" data-id="${d.id}" ${checked} aria-label="Select ${escapeHtml(d.name)}">
+              <span class="ui-check-box" aria-hidden="true"><svg viewBox="0 0 16 16"><polyline class="ui-check-tick" points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg></span>
+            </label>
+          ` : ''}
         </td>
         <td>
           <strong>${escapeHtml(d.name)}</strong>
@@ -442,19 +662,33 @@ function renderDonorsTable(donors) {
         <td><code>${escapeHtml(d.register_number)}</code></td>
         <td>${escapeHtml(d.department)}</td>
         <td>${phoneCell}</td>
-        <td>${renderStatusBadges(d)}</td>
         <td>
-          <div style="display:flex; gap:6px; flex-wrap:nowrap; align-items:center;">
-            <button type="button" data-action="view" data-id="${d.id}" class="btn btn-sm btn-outline-red" style="padding:0.35rem 0.75rem;" title="View Full Profile">
+          <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
+            ${renderStatusBadges(d)}
+            ${writable ? `
+              <label class="ui-switch" style="min-height:36px;">
+                <input type="checkbox" class="ui-switch-input row-active-switch" data-id="${d.id}" ${d.is_active ? 'checked' : ''} aria-label="Toggle active status for ${escapeHtml(d.name)}">
+                <span class="ui-switch-track" aria-hidden="true"></span>
+                <span style="font-size:12px;" class="cb-muted">${d.is_active ? 'Active' : 'Inactive'}</span>
+              </label>
+            ` : ''}
+          </div>
+        </td>
+        <td>
+          <div class="ui-row-menu">
+            <button type="button" data-action="view" data-id="${d.id}" class="btn btn-sm btn-outline-red" data-tooltip="View Full Profile">
               <i class="fas fa-eye" aria-hidden="true"></i> View
             </button>
             ${writable ? `
-              <button type="button" data-action="edit" data-id="${d.id}" class="btn btn-sm btn-secondary" style="padding:0.35rem 0.75rem;" title="Edit Donor">
+              <button type="button" data-action="edit" data-id="${d.id}" class="btn btn-sm btn-secondary" data-tooltip="Edit Donor">
                 <i class="fas fa-edit" aria-hidden="true"></i> Edit
               </button>
+              <button type="button" class="btn ui-btn-icon btn-ghost ui-row-menu-btn" data-id="${d.id}" data-name="${escapeHtml(d.name)}" data-status="${escapeHtml(d.approval_status || 'pending')}" aria-label="More actions for ${escapeHtml(d.name)}" data-tooltip="More actions">
+                <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i>
+              </button>
             ` : ''}
-            ${deletable ? `
-              <button type="button" data-action="delete" data-id="${d.id}" data-name="${escapeHtml(d.name)}" class="btn btn-sm btn-danger" style="padding:0.35rem 0.75rem;" title="Archive Donor">
+            ${!writable && deletable ? `
+              <button type="button" data-action="delete" data-id="${d.id}" data-name="${escapeHtml(d.name)}" class="btn btn-sm btn-danger" title="Archive Donor">
                 <i class="fas fa-trash" aria-hidden="true"></i> Delete
               </button>
             ` : ''}
@@ -468,6 +702,17 @@ function renderDonorsTable(donors) {
 }
 
 function updateBulkBar() {
+  const selectAllEl = document.getElementById('selectAllDonors');
+  const rowBoxes = Array.from(document.querySelectorAll('.row-select-cb'));
+  if (selectAllEl && rowBoxes.length > 0) {
+    const checkedCount = rowBoxes.filter(cb => cb.checked).length;
+    selectAllEl.checked = checkedCount === rowBoxes.length;
+    selectAllEl.indeterminate = checkedCount > 0 && checkedCount < rowBoxes.length;
+  } else if (selectAllEl) {
+    selectAllEl.checked = false;
+    selectAllEl.indeterminate = false;
+  }
+
   const bar = document.getElementById('bulkActionBar');
   const countEl = document.getElementById('bulkSelectedCount');
   if (!bar || !countEl) return;
@@ -496,39 +741,32 @@ async function handleBulkActionClick() {
     soft_delete: 'Soft Delete (Archive)'
   };
 
-  showModal({
-    title: `Confirm Bulk Action`,
-    body: `<p>Apply <strong>${escapeHtml(actionLabels[action] || action)}</strong> to <strong>${ids.length}</strong> selected donor(s)?</p>`,
-    footerButtons: [
-      {
-        text: `Yes, ${escapeHtml(actionLabels[action] || action)}`,
-        class: action === 'soft_delete' || action === 'reject' ? 'btn-danger' : 'btn-soft-red',
-        onClick: async (close) => {
-          try {
-            const res = await apiFetch('/api/admin/donors/bulk', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ ids, action })
-            });
-            const data = await res.json();
-            if (res.ok && data.success) {
-              showToast(data.message, 'success');
-              selectedDonorIds.clear();
-              document.getElementById('bulkActionSelect').value = '';
-              updateBulkBar();
-              close();
-              loadDonors(currentPage);
-              window.refreshAdminOverview?.();
-            } else {
-              showToast(data.message || 'Bulk action failed.', 'error');
-            }
-          } catch (err) {
-            showToast('Network error executing bulk action.', 'error');
-          }
-        }
-      },
-      { text: 'Cancel', class: 'btn-secondary', onClick: (close) => close() }
-    ]
+  await confirmModal({
+    title: 'Confirm Bulk Action',
+    danger: action === 'soft_delete' || action === 'reject',
+    message: `Apply <strong>${escapeHtml(actionLabels[action] || action)}</strong> to <strong>${ids.length}</strong> selected donor(s)?`,
+    confirmText: `Yes, ${escapeHtml(actionLabels[action] || action)}`,
+    onConfirm: async () => {
+      const res = await apiFetch('/api/admin/donors/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, action })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Bulk action failed.');
+      }
+      showToast(data.message, 'success');
+      selectedDonorIds.clear();
+      const sel = document.getElementById('bulkActionSelect');
+      if (sel) {
+        sel.value = '';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      updateBulkBar();
+      loadDonors(currentPage);
+      window.refreshAdminOverview?.();
+    }
   });
 }
 
@@ -768,19 +1006,20 @@ async function editDonorRecord(id) {
     showModal({
       title: `Edit Donor — ${d.name}`,
       body: `
-        <form id="adminEditForm" novalidate style="display:flex; flex-direction:column; gap:12px;">
-          <div id="editErrorSummary" class="notice-banner" role="alert" tabindex="-1" style="display:none;"></div>
+        <form id="adminEditForm" novalidate style="display:flex; flex-direction:column; gap:14px;">
+          <div id="editErrorSummary" class="ui-alert ui-alert-error" role="alert" tabindex="-1" style="display:none;"></div>
+          <div id="editDirtyStatus" class="ui-sticky-bar-status" aria-live="polite"><i class="fas fa-circle-info" aria-hidden="true"></i> Edit donor details</div>
 
           <div class="form-group">
             <label class="form-label" for="editName">Full Name <span class="required">*</span></label>
-            <input type="text" id="editName" class="form-control" value="${escapeHtml(d.name)}" maxlength="60" required>
-            <div id="editName-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <input type="text" id="editName" class="form-control" data-leading-icon="fa-user" value="${escapeHtml(d.name)}" maxlength="60" required>
+            <div id="editName-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editDob">Date of Birth <span class="required">*</span></label>
             <input type="date" id="editDob" class="form-control" value="${escapeHtml(d.date_of_birth || '')}" required>
-            <div id="editDob-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="editDob-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
@@ -789,107 +1028,108 @@ async function editDonorRecord(id) {
               <option value="">-- Select Gender --</option>
               ${['Male', 'Female', 'Other'].map(g => `<option value="${g}" ${d.gender === g ? 'selected' : ''}>${g}</option>`).join('')}
             </select>
-            <div id="editGender-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="editGender-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editBloodGroup">Blood Group <span class="required">*</span></label>
-            <select id="editBloodGroup" class="form-select" required>
+            <select id="editBloodGroup" class="form-select" data-ui-blood-chips="true" required>
               ${window.DonorSchema.ALLOWED_BLOOD_GROUPS.map(bg => `<option value="${escapeHtml(bg)}" ${d.blood_group === bg ? 'selected' : ''}>${escapeHtml(bg)}</option>`).join('')}
             </select>
-            <div id="editBloodGroup-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="editBloodGroup-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="editWeight">Weight (kg) <span class="required">*</span></label>
-            <input type="number" id="editWeight" class="form-control" min="30" max="250" step="0.5" value="${escapeHtml(d.weight_kg ?? '')}" required>
-            <div id="editWeight-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <label class="form-label" for="editWeight">Weight <span class="required">*</span></label>
+            <input type="number" id="editWeight" class="form-control" data-suffix="kg" min="30" max="250" step="0.5" value="${escapeHtml(d.weight_kg ?? '')}" required>
+            <div id="editWeight-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editDepartment">Department <span class="required">*</span></label>
-            <select id="editDepartment" class="form-select" required>
+            <select id="editDepartment" class="form-select" data-searchable="true" required>
               ${getDepts().map(dept => {
                 const clean = dept.replace(/^\d+\.\s*/, '');
                 return `<option value="${escapeHtml(clean)}" ${d.department === clean ? 'selected' : ''}>${escapeHtml(dept)}</option>`;
               }).join('')}
             </select>
-            <div id="editDepartment-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="editDepartment-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editRegNo">Register Number <span class="required">*</span></label>
-            <input type="text" id="editRegNo" class="form-control" value="${escapeHtml(d.register_number)}" required>
-            <div id="editRegNo-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <input type="text" id="editRegNo" class="form-control" data-leading-icon="fa-id-card" value="${escapeHtml(d.register_number)}" required>
+            <div id="editRegNo-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editPhone">Mobile Number <span class="required">*</span></label>
-            <input type="tel" id="editPhone" class="form-control" value="${escapeHtml(d.contact_number)}" required>
-            <div id="editPhone-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <input type="tel" id="editPhone" class="form-control" data-prefix="+91" value="${escapeHtml(d.contact_number)}" required>
+            <div id="editPhone-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="editAltPhone">Alternative Phone</label>
-            <input type="tel" id="editAltPhone" class="form-control" value="${escapeHtml(d.alt_contact_number || '')}">
-            <div id="editAltPhone-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <label class="form-label" for="editAltPhone">Alternative Phone <span class="ui-optional">(optional)</span></label>
+            <input type="tel" id="editAltPhone" class="form-control" data-prefix="+91" value="${escapeHtml(d.alt_contact_number || '')}">
+            <div id="editAltPhone-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editEmail">Email <span class="required">*</span></label>
-            <input type="email" id="editEmail" class="form-control" value="${escapeHtml(d.email)}" required>
-            <div id="editEmail-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <input type="email" id="editEmail" class="form-control" data-leading-icon="fa-envelope" value="${escapeHtml(d.email)}" required>
+            <div id="editEmail-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editAddress">Address <span class="required">*</span></label>
-            <input type="text" id="editAddress" class="form-control" value="${escapeHtml(d.address || '')}" required>
-            <div id="editAddress-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <input type="text" id="editAddress" class="form-control" data-leading-icon="fa-location-dot" value="${escapeHtml(d.address || '')}" required>
+            <div id="editAddress-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editCity">City <span class="required">*</span></label>
             <input type="text" id="editCity" class="form-control" value="${escapeHtml(d.city || '')}" required>
-            <div id="editCity-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="editCity-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editDistrict">District <span class="required">*</span></label>
             <input type="text" id="editDistrict" class="form-control" value="${escapeHtml(d.district || '')}" required>
-            <div id="editDistrict-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="editDistrict-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editState">State / UT <span class="required">*</span></label>
-            <select id="editState" class="form-select" required>
+            <select id="editState" class="form-select" data-searchable="true" required>
               ${getStates().map(st => `<option value="${escapeHtml(st)}" ${d.state_ut === st ? 'selected' : ''}>${escapeHtml(st)}</option>`).join('')}
             </select>
-            <div id="editState-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="editState-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="editPin">PIN Code <span class="required">*</span></label>
-            <input type="text" id="editPin" class="form-control" maxlength="6" value="${escapeHtml(d.pin_code || '')}" required>
-            <div id="editPin-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <input type="text" id="editPin" class="form-control" data-leading-icon="fa-map-pin" maxlength="6" value="${escapeHtml(d.pin_code || '')}" required>
+            <div id="editPin-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="editDonatedDate">Last Donated Date</label>
+            <label class="form-label" for="editDonatedDate">Last Donated Date <span class="ui-optional">(optional)</span></label>
             <input type="date" id="editDonatedDate" class="form-control" max="${new Date().toISOString().split('T')[0]}" value="${escapeHtml(d.last_donated_date || '')}">
-            <div id="editDonatedDate-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="editDonatedDate-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label">Languages Known <span class="required">*</span></label>
             <div id="editLanguagesContainer" class="language-selector">
               ${getLangs().map(lang => `
-                <label class="checkbox-label">
-                  <input type="checkbox" name="editLanguages" value="${escapeHtml(lang)}" ${langsArr.includes(lang) ? 'checked' : ''}>
+                <label class="ui-check-wrap">
+                  <input type="checkbox" name="editLanguages" class="ui-check-input" value="${escapeHtml(lang)}" ${langsArr.includes(lang) ? 'checked' : ''}>
+                  <span class="ui-check-box" aria-hidden="true"><svg viewBox="0 0 16 16"><polyline class="ui-check-tick" points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg></span>
                   <span>${escapeHtml(lang)}</span>
                 </label>
               `).join('')}
             </div>
-            <div id="editLanguagesContainer-error" data-error-for="languages" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="editLanguagesContainer-error" data-error-for="languages" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
         </form>
       `,
@@ -897,7 +1137,7 @@ async function editDonorRecord(id) {
         {
           text: '<i class="fas fa-save me-1"></i> Save Changes',
           class: 'btn-soft-red',
-          onClick: async (close) => {
+          onClick: async (close, btn) => {
             const v = editValidator.validateAll({ focusFirst: true });
             if (!v.valid) {
               showToast('Please fix the highlighted fields before saving.', 'error');
@@ -914,20 +1154,25 @@ async function editDonorRecord(id) {
               is_active: d.is_active
             };
 
-            const updateRes = await apiFetch(`/api/admin/donors/${id}`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(updatePayload)
-            });
-            const updateData = await updateRes.json();
-            if (updateRes.ok && updateData.success) {
-              showToast('Donor record updated successfully!', 'success');
-              close();
-              loadDonors(currentPage);
-              window.refreshAdminOverview?.();
-            } else {
-              editValidator.applyServerErrors(updateData.errors || {}, updateData.message || 'Failed to update donor record.');
-              showToast(updateData.message || 'Failed to update donor record.', 'error');
+            if (window.UiControls && btn) window.UiControls.setButtonLoading(btn, true, 'Saving...');
+            try {
+              const updateRes = await apiFetch(`/api/admin/donors/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updatePayload)
+              });
+              const updateData = await updateRes.json();
+              if (updateRes.ok && updateData.success) {
+                showToast('Donor record updated successfully!', 'success');
+                close();
+                loadDonors(currentPage);
+                window.refreshAdminOverview?.();
+              } else {
+                editValidator.applyServerErrors(updateData.errors || {}, updateData.message || 'Failed to update donor record.');
+                showToast(updateData.message || 'Failed to update donor record.', 'error');
+              }
+            } finally {
+              if (window.UiControls && btn) window.UiControls.setButtonLoading(btn, false);
             }
           }
         },
@@ -936,6 +1181,9 @@ async function editDonorRecord(id) {
     });
 
     const editForm = document.getElementById('adminEditForm');
+    if (window.UiControls && editForm) {
+      window.UiControls.trackDirtyForm(editForm, document.getElementById('editDirtyStatus'));
+    }
     const editValidator = createFormValidator(editForm, {
       summaryEl: document.getElementById('editErrorSummary'),
       isPublic: false,
@@ -989,41 +1237,21 @@ async function editDonorRecord(id) {
 }
 
 function confirmDeleteDonor(id, name) {
-  showModal({
+  confirmModal({
     title: 'Confirm Archive (Soft Delete)',
-    body: `
-      <div style="text-align:center; padding:1rem;">
-        <div style="font-size:2.6rem; color:var(--cb-down);"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></div>
-        <h4 style="margin-top:0.5rem;">Archive this donor record?</h4>
-        <p class="cb-muted" style="margin-top:0.5rem;">
-          Donor: <strong>${escapeHtml(name)}</strong> (ID: ${escapeHtml(id)})<br>
-          The record will be soft-deleted and hidden from directories while preserving audit history.
-        </p>
-      </div>
-    `,
-    footerButtons: [
-      {
-        text: '<i class="fas fa-trash me-1"></i> Yes, Archive Donor',
-        class: 'btn-danger',
-        onClick: async (close) => {
-          try {
-            const res = await apiFetch(`/api/admin/donors/${id}`, { method: 'DELETE' });
-            const data = await res.json();
-            if (res.ok && data.success) {
-              showToast('Donor record archived.', 'success');
-              close();
-              loadDonors(currentPage);
-              window.refreshAdminOverview?.();
-            } else {
-              showToast(data.message || 'Failed to archive record.', 'error');
-            }
-          } catch (e) {
-            showToast('Network error while archiving.', 'error');
-          }
-        }
-      },
-      { text: 'Cancel', class: 'btn-secondary', onClick: (close) => close() }
-    ]
+    danger: true,
+    message: `<strong>Archive this donor record?</strong><br>Donor: <strong>${escapeHtml(name)}</strong> (ID: ${escapeHtml(id)})<br>The record will be soft-deleted and hidden from directories while preserving audit history.`,
+    confirmText: '<i class="fas fa-trash me-1"></i> Yes, Archive Donor',
+    onConfirm: async () => {
+      const res = await apiFetch(`/api/admin/donors/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to archive record.');
+      }
+      showToast('Donor record archived.', 'success');
+      loadDonors(currentPage);
+      window.refreshAdminOverview?.();
+    }
   });
 }
 
@@ -1081,8 +1309,12 @@ function populateTabAddDonorDropdowns() {
     tabLang.innerHTML = '';
     getLangs().forEach(lang => {
       const label = document.createElement('label');
-      label.className = 'checkbox-label';
-      label.innerHTML = `<input type="checkbox" name="tabAddLanguages" value="${escapeHtml(lang)}"><span>${escapeHtml(lang)}</span>`;
+      label.className = 'ui-check-wrap';
+      label.innerHTML = `
+        <input type="checkbox" name="tabAddLanguages" class="ui-check-input" value="${escapeHtml(lang)}">
+        <span class="ui-check-box" aria-hidden="true"><svg viewBox="0 0 16 16"><polyline class="ui-check-tick" points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg></span>
+        <span>${escapeHtml(lang)}</span>
+      `;
       tabLang.appendChild(label);
     });
   }
@@ -1164,11 +1396,9 @@ async function handleTabAddDonorSubmit(e) {
   }
 
   const btn = document.getElementById('tabAddSubmitBtn');
-  const originalHtml = btn.innerHTML;
   try {
     isTabSubmitting = true;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Saving...';
+    if (window.UiControls) window.UiControls.setButtonLoading(btn, true, 'Saving...');
 
     const res = await apiFetch('/api/admin/donors', {
       method: 'POST',
@@ -1194,8 +1424,7 @@ async function handleTabAddDonorSubmit(e) {
     showToast('Network error creating donor record.', 'error');
   } finally {
     isTabSubmitting = false;
-    btn.disabled = false;
-    btn.innerHTML = originalHtml;
+    if (window.UiControls) window.UiControls.setButtonLoading(btn, false);
   }
 }
 
@@ -1206,7 +1435,9 @@ async function loadAuditLogs(page = 1) {
   if (!tbody) return;
 
   const search = document.getElementById('logSearchInput')?.value.trim() || '';
-  const params = new URLSearchParams({ page: String(pageNum), limit: '15', search });
+  const dateStart = document.getElementById('logDateStart')?.value || '';
+  const dateEnd = document.getElementById('logDateEnd')?.value || '';
+  const params = new URLSearchParams({ page: String(pageNum), limit: '15', search, dateStart, dateEnd });
 
   tbody.innerHTML = `
     <tr>
@@ -1277,12 +1508,15 @@ async function loadTeamUsers() {
         <td><strong>${escapeHtml(u.name)}</strong></td>
         <td>${escapeHtml(u.email)}</td>
         <td>
-          <select class="form-select" data-user-role-id="${u.id}" style="height:34px; width:auto;">
-            ${['super_admin', 'staff', 'viewer'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
-          </select>
+          <div style="min-width:155px;">
+            <select class="form-select" data-user-role-id="${u.id}">
+              ${['super_admin', 'staff', 'viewer'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+            </select>
+          </div>
         </td>
       </tr>
     `).join('');
+    if (window.UiControls) window.UiControls.enhanceSelects(tbody);
   } catch (err) {
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--cb-down);">Network error loading team accounts.</td></tr>';
   }
@@ -1297,7 +1531,9 @@ async function handleCreateAdminUser(e) {
     role: document.getElementById('newAdminRole')?.value,
     password: document.getElementById('newAdminPassword')?.value
   };
+  const submitBtn = document.getElementById('btnCreateAdminUser');
   try {
+    if (window.UiControls && submitBtn) window.UiControls.setButtonLoading(submitBtn, true, 'Adding...');
     const res = await apiFetch('/api/admin/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1313,6 +1549,8 @@ async function handleCreateAdminUser(e) {
     }
   } catch (err) {
     showToast('Network error creating team member.', 'error');
+  } finally {
+    if (window.UiControls && submitBtn) window.UiControls.setButtonLoading(submitBtn, false);
   }
 }
 

@@ -95,6 +95,11 @@ document.addEventListener('DOMContentLoaded', () => {
     bloodGroupSelect.value = bgParam;
   }
 
+  // Upgrade controls (blood chips, searchable dept select, textarea counter)
+  if (window.UiControls) {
+    window.UiControls.enhanceAll(document.getElementById('bloodRequestForm'));
+  }
+
   // Initialize
   updateWhatsAppButtons();
 });

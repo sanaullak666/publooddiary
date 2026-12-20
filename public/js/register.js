@@ -41,14 +41,21 @@ document.addEventListener('DOMContentLoaded', () => {
     langContainer.innerHTML = '';
     langs.forEach(lang => {
       const label = document.createElement('label');
-      label.className = 'checkbox-label';
+      label.className = 'ui-check-wrap';
       label.innerHTML = `
-        <input type="checkbox" name="languages" value="${escapeHtml(lang)}">
+        <input type="checkbox" name="languages" class="ui-check-input" value="${escapeHtml(lang)}">
+        <span class="ui-check-box" aria-hidden="true"><svg viewBox="0 0 16 16"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg></span>
         <span>${escapeHtml(lang)}</span>
       `;
       langContainer.appendChild(label);
     });
   }
+
+  // Upgrade controls & track unsaved changes
+  if (window.UiControls) {
+    window.UiControls.enhanceAll(regForm);
+  }
+  const dirtyTracker = window.UiControls?.trackDirtyForm(regForm, document.getElementById('regDirtyStatus'));
 
   // Set date bounds
   const todayStr = new Date().toISOString().split('T')[0];
@@ -219,7 +226,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const submitBtn = document.getElementById('registerSubmitBtn');
-    const originalBtnHtml = submitBtn.innerHTML;
     const payload = {
       ...validation.normalized,
       website: document.getElementById('website_hp')?.value || ''
@@ -227,8 +233,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       isSubmitting = true;
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Registering Donor...';
+      if (window.UiControls) {
+        window.UiControls.setButtonLoading(submitBtn, true, 'Registering Donor...');
+      } else {
+        submitBtn.disabled = true;
+      }
 
       const response = await apiFetch('/api/donors/register', {
         method: 'POST',
@@ -243,8 +252,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const elig = result.eligibility || getDonationEligibility(payload.last_donated_date, payload.gender);
 
         showToast('Registration successful!', 'success');
+        dirtyTracker?.reset();
         showModal({
           title: 'Registration Confirmed',
+          centered: true,
           body: `
             <div style="text-align:center; padding:0.75rem;">
               <div style="font-size:2.8rem; color:var(--cb-up); margin-bottom:0.5rem;"><i class="fas fa-check-circle" aria-hidden="true"></i></div>
@@ -297,8 +308,12 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } finally {
       isSubmitting = false;
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = originalBtnHtml;
+      if (window.UiControls) {
+        window.UiControls.setButtonLoading(submitBtn, false);
+      } else {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHtml;
+      }
     }
   }
 

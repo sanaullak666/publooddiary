@@ -7,7 +7,7 @@
   <title>Admin Dashboard · PU Blood Diary</title>
   <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=3.0.2">
+  <link rel="stylesheet" href="/css/style.css?v=4.1.0">
 </head>
 <body class="page-admin">
 
@@ -255,7 +255,7 @@
               <p>Filter, sort, inspect, approve, edit, or export voluntary blood donors.</p>
             </div>
 
-            <div class="action-bar" id="adminExportBar">
+            <div class="action-bar ui-btn-group" id="adminExportBar">
               <button type="button" id="btnExportCsv" class="btn btn-sm btn-outline-red"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</button>
               <button type="button" id="btnExportExcel" class="btn btn-sm btn-outline-red"><i class="fas fa-file-excel" aria-hidden="true"></i> Excel</button>
               <button type="button" id="btnPrintReport" class="btn btn-sm btn-secondary"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
@@ -266,12 +266,12 @@
             <div class="filter-grid">
               <div class="form-group filter-search">
                 <label class="form-label" for="adminSearchInput">Global Search Keyword</label>
-                <input type="text" id="adminSearchInput" class="form-control" placeholder="Search Name, Reg No, Email, Phone, City...">
+                <input type="text" id="adminSearchInput" class="form-control" data-leading-icon="fa-search" data-clearable="true" placeholder="Search Name, Reg No, Email, Phone, City...">
               </div>
 
-              <div class="form-group">
+              <div class="form-group filter-search">
                 <label class="form-label" for="adminFilterBloodGroup">Blood Group</label>
-                <select id="adminFilterBloodGroup" class="form-select">
+                <select id="adminFilterBloodGroup" class="form-select" data-ui-blood-chips="true" data-all-label="All Groups">
                   <option value="">All Blood Groups</option>
                   <option value="A+">A+</option>
                   <option value="A-">A-</option>
@@ -288,19 +288,19 @@
 
               <div class="form-group">
                 <label class="form-label" for="adminFilterDept">Department</label>
-                <select id="adminFilterDept" class="form-select">
+                <select id="adminFilterDept" class="form-select" data-searchable="true">
                   <option value="">All Departments</option>
                 </select>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="adminFilterCity">City / Town</label>
-                <input type="text" id="adminFilterCity" class="form-control" placeholder="e.g. Puducherry">
+                <input type="text" id="adminFilterCity" class="form-control" data-leading-icon="fa-city" data-clearable="true" placeholder="e.g. Puducherry">
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="adminFilterState">State / UT</label>
-                <select id="adminFilterState" class="form-select">
+                <select id="adminFilterState" class="form-select" data-searchable="true">
                   <option value="">All States / UTs</option>
                 </select>
               </div>
@@ -335,7 +335,7 @@
 
               <div class="form-group">
                 <label class="form-label" for="adminFilterLanguage">Language Known</label>
-                <input type="text" id="adminFilterLanguage" class="form-control" placeholder="e.g. Tamil, Hindi">
+                <input type="text" id="adminFilterLanguage" class="form-control" data-leading-icon="fa-language" data-clearable="true" placeholder="e.g. Tamil, Hindi">
               </div>
 
               <div class="form-group">
@@ -375,6 +375,11 @@
                 <input type="date" id="adminFilterDateEnd" class="form-control">
               </div>
 
+              <div class="form-group" style="grid-column: 1 / -1;">
+                <span class="form-label">Quick Date Range</span>
+                <div id="adminDateRangePresets"></div>
+              </div>
+
               <div class="form-group">
                 <label class="form-label" for="adminSortBy">Sort By</label>
                 <select id="adminSortBy" class="form-select">
@@ -400,22 +405,26 @@
                 <button type="submit" class="btn btn-soft-red"><i class="fas fa-search" aria-hidden="true"></i> Apply Filters</button>
               </div>
             </div>
+
+            <div id="activeFilterChips" class="ui-active-filters" style="display:none;" aria-live="polite"></div>
           </form>
         </div>
 
         <!-- Bulk Action Bar (appears when rows are selected) -->
-        <div id="bulkActionBar" class="notice-banner" role="region" aria-label="Bulk actions" style="display:none; margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div id="bulkActionBar" class="ui-alert ui-alert-info" role="region" aria-label="Bulk actions" style="display:none; margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <strong id="bulkSelectedCount">0 donors selected</strong>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <label for="bulkActionSelect" class="sr-only">Choose bulk action</label>
-            <select id="bulkActionSelect" class="form-select" style="width:auto; min-width:170px; height:36px;">
-              <option value="">-- Bulk Action --</option>
-              <option value="approve">Approve Selected</option>
-              <option value="reject">Reject Selected</option>
-              <option value="activate">Activate Selected</option>
-              <option value="deactivate">Deactivate Selected</option>
-              <option value="soft_delete" id="bulkOptSoftDelete">Soft Delete Selected</option>
-            </select>
+            <div style="min-width:190px;">
+              <select id="bulkActionSelect" class="form-select">
+                <option value="">-- Bulk Action --</option>
+                <option value="approve">Approve Selected</option>
+                <option value="reject">Reject Selected</option>
+                <option value="activate">Activate Selected</option>
+                <option value="deactivate">Deactivate Selected</option>
+                <option value="soft_delete" id="bulkOptSoftDelete">Soft Delete Selected</option>
+              </select>
+            </div>
             <button type="button" id="btnApplyBulkAction" class="btn btn-sm btn-soft-red">Apply</button>
             <button type="button" id="btnClearBulkSelection" class="btn btn-sm btn-secondary">Clear</button>
           </div>
@@ -427,7 +436,12 @@
           <table class="data-table data-table-donors">
             <thead>
               <tr>
-                <th style="width:42px;"><input type="checkbox" id="selectAllDonors" aria-label="Select all visible donors"></th>
+                <th style="width:46px;">
+                  <label class="ui-check-wrap" style="min-height:auto; justify-content:center;">
+                    <input type="checkbox" id="selectAllDonors" class="ui-check-input" aria-label="Select all visible donors">
+                    <span class="ui-check-box" aria-hidden="true"><svg viewBox="0 0 16 16"><polyline class="ui-check-tick" points="3.5 8.5 6.5 11.5 12.5 4.5"/><line class="ui-indet-line" x1="3.5" y1="8" x2="12.5" y2="8"/></svg></span>
+                  </label>
+                </th>
                 <th>Name</th>
                 <th>Group</th>
                 <th>Register No</th>
@@ -460,19 +474,23 @@
           </div>
 
           <form id="adminTabAddDonorForm" novalidate>
-            <div id="tabAddErrorSummary" class="notice-banner" role="alert" tabindex="-1" style="display:none; margin-bottom:16px;"></div>
+            <div id="tabAddErrorSummary" class="ui-alert ui-alert-error" role="alert" tabindex="-1" style="display:none; margin-bottom:16px;"></div>
+
+            <div class="form-section-title">
+              <i class="fas fa-user" aria-hidden="true"></i> <span>Personal &amp; University Details</span>
+            </div>
 
             <div class="form-grid">
               <div class="form-group">
                 <label class="form-label" for="tabAddName">Full Name <span class="required">*</span></label>
-                <input type="text" id="tabAddName" name="name" class="form-control" placeholder="Enter full name" maxlength="60" required>
-                <div id="tabAddName-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <input type="text" id="tabAddName" name="name" class="form-control" data-leading-icon="fa-user" placeholder="Enter full name" maxlength="60" required>
+                <div id="tabAddName-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddDob">Date of Birth <span class="required">*</span></label>
                 <input type="date" id="tabAddDob" name="date_of_birth" class="form-control" required>
-                <div id="tabAddDob-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <div id="tabAddDob-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
@@ -483,12 +501,12 @@
                   <option value="Female">Female</option>
                   <option value="Other">Other</option>
                 </select>
-                <div id="tabAddGender-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <div id="tabAddGender-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
-              <div class="form-group">
+              <div class="form-group full-width">
                 <label class="form-label" for="tabAddBloodGroup">Blood Group <span class="required">*</span></label>
-                <select id="tabAddBloodGroup" name="blood_group" class="form-select" required>
+                <select id="tabAddBloodGroup" name="blood_group" class="form-select" data-ui-blood-chips="true" required>
                   <option value="">-- Select Blood Group --</option>
                   <option value="A+">A+</option>
                   <option value="A-">A-</option>
@@ -501,124 +519,141 @@
                   <option value="Bombay Blood Group (hh)">Bombay Blood Group (hh)</option>
                   <option value="Rh-null (Rare)">Rh-null (Rare)</option>
                 </select>
-                <div id="tabAddBloodGroup-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <div id="tabAddBloodGroup-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="tabAddWeight">Weight (kg) <span class="required">*</span></label>
-                <input type="number" id="tabAddWeight" name="weight_kg" class="form-control" placeholder="Min 50 kg" min="30" max="250" step="0.5" required>
-                <div id="tabAddWeight-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <label class="form-label" for="tabAddWeight">Weight <span class="required">*</span></label>
+                <input type="number" id="tabAddWeight" name="weight_kg" class="form-control" data-suffix="kg" placeholder="Min 50 kg" min="30" max="250" step="0.5" required>
+                <div id="tabAddWeight-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddRegNo">University Register Number <span class="required">*</span></label>
-                <input type="text" id="tabAddRegNo" name="register_number" class="form-control" placeholder="e.g. 25MCA00PY0085" required>
-                <div id="tabAddRegNo-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <input type="text" id="tabAddRegNo" name="register_number" class="form-control" data-leading-icon="fa-id-card" placeholder="e.g. 25MCA00PY0085" required>
+                <div id="tabAddRegNo-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddDept">Department / Programme <span class="required">*</span></label>
-                <select id="tabAddDept" name="department" class="form-select" required>
+                <select id="tabAddDept" name="department" class="form-select" data-searchable="true" required>
                   <option value="">Loading departments...</option>
                 </select>
-                <div id="tabAddDept-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <div id="tabAddDept-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="tabAddDonatedDate">Last Donated Date</label>
+                <label class="form-label" for="tabAddDonatedDate">Last Donated Date <span class="ui-optional">(optional)</span></label>
                 <input type="date" id="tabAddDonatedDate" name="last_donated_date" class="form-control">
-                <div id="tabAddDonatedDate-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <div id="tabAddDonatedDate-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
+            </div>
 
+            <div class="form-section-title">
+              <i class="fas fa-address-book" aria-hidden="true"></i> <span>Contact &amp; Location Details</span>
+            </div>
+
+            <div class="form-grid">
               <div class="form-group">
                 <label class="form-label" for="tabAddPhone">Contact Number <span class="required">*</span></label>
-                <input type="tel" id="tabAddPhone" name="contact_number" class="form-control" placeholder="10-digit Indian Mobile or +91" required>
-                <div id="tabAddPhone-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <input type="tel" id="tabAddPhone" name="contact_number" class="form-control" data-prefix="+91" placeholder="10-digit Indian Mobile" required>
+                <div id="tabAddPhone-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="tabAddAltPhone">Alternative Contact Number</label>
-                <input type="tel" id="tabAddAltPhone" name="alt_contact_number" class="form-control" placeholder="Optional 10-digit Mobile">
-                <div id="tabAddAltPhone-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <label class="form-label" for="tabAddAltPhone">Alternative Contact Number <span class="ui-optional">(optional)</span></label>
+                <input type="tel" id="tabAddAltPhone" name="alt_contact_number" class="form-control" data-prefix="+91" placeholder="10-digit Mobile">
+                <div id="tabAddAltPhone-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group full-width">
                 <label class="form-label" for="tabAddEmail">Email Address <span class="required">*</span></label>
-                <input type="email" id="tabAddEmail" name="email" class="form-control" placeholder="e.g. name@pondiuni.edu.in" required>
-                <div id="tabAddEmail-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <input type="email" id="tabAddEmail" name="email" class="form-control" data-leading-icon="fa-envelope" placeholder="e.g. name@pondiuni.edu.in" required>
+                <div id="tabAddEmail-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group full-width">
                 <label class="form-label" for="tabAddAddress">Address <span class="required">*</span></label>
-                <input type="text" id="tabAddAddress" name="address" class="form-control" placeholder="Hostel room / Street address" required>
-                <div id="tabAddAddress-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <input type="text" id="tabAddAddress" name="address" class="form-control" data-leading-icon="fa-location-dot" placeholder="Hostel room / Street address" required>
+                <div id="tabAddAddress-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddCity">City / Town <span class="required">*</span></label>
                 <input type="text" id="tabAddCity" name="city" class="form-control" placeholder="e.g. Puducherry" required>
-                <div id="tabAddCity-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <div id="tabAddCity-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddDistrict">District <span class="required">*</span></label>
                 <input type="text" id="tabAddDistrict" name="district" class="form-control" placeholder="e.g. Pondicherry" required>
-                <div id="tabAddDistrict-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <div id="tabAddDistrict-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddState">State / Union Territory <span class="required">*</span></label>
-                <select id="tabAddState" name="state_ut" class="form-select" required>
+                <select id="tabAddState" name="state_ut" class="form-select" data-searchable="true" required>
                   <option value="">Loading states...</option>
                 </select>
-                <div id="tabAddState-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <div id="tabAddState-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddPin">PIN Code <span class="required">*</span></label>
-                <input type="text" id="tabAddPin" name="pin_code" class="form-control" placeholder="6-digit PIN" maxlength="6" required>
-                <div id="tabAddPin-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <input type="text" id="tabAddPin" name="pin_code" class="form-control" data-leading-icon="fa-map-pin" placeholder="6-digit PIN" maxlength="6" required>
+                <div id="tabAddPin-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
 
               <div class="form-group full-width">
                 <label class="form-label">Languages Known <span class="required">*</span></label>
                 <div id="tabAddLanguagesContainer" class="language-selector"></div>
-                <div id="tabAddLanguagesContainer-error" data-error-for="languages" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                <div id="tabAddLanguagesContainer-error" data-error-for="languages" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
               </div>
+            </div>
 
+            <div class="form-section-title">
+              <i class="fas fa-notes-medical" aria-hidden="true"></i> <span>Health &amp; Medical Screening</span>
+            </div>
+
+            <div class="form-grid">
               <div class="form-group">
                 <label class="form-label" for="tabAddHasHealth">Regular Health Problem?</label>
-                <select id="tabAddHasHealth" class="form-select">
+                <select id="tabAddHasHealth" class="form-select" data-ui-segmented="true">
                   <option value="0">No</option>
                   <option value="1">Yes</option>
                 </select>
                 <div id="tabHealthDetailsBox" style="display:none; margin-top:6px;">
                   <input type="text" id="tabAddHealthDetails" class="form-control" placeholder="Specify health problem details...">
-                  <div id="tabAddHealthDetails-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                  <div id="tabAddHealthDetails-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
                 </div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="tabAddHasMedicine">Taking Regular Medicine?</label>
-                <select id="tabAddHasMedicine" class="form-select">
+                <select id="tabAddHasMedicine" class="form-select" data-ui-segmented="true">
                   <option value="0">No</option>
                   <option value="1">Yes</option>
                 </select>
                 <div id="tabMedicineDetailsBox" style="display:none; margin-top:6px;">
                   <input type="text" id="tabAddMedicineDetails" class="form-control" placeholder="Specify medicine details...">
-                  <div id="tabAddMedicineDetails-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+                  <div id="tabAddMedicineDetails-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
                 </div>
               </div>
 
               <div class="form-group full-width">
                 <label class="form-label" for="tabAddSubstance">Consumes Alcohol / Substances?</label>
-                <select id="tabAddSubstance" class="form-select">
+                <select id="tabAddSubstance" class="form-select" data-ui-segmented="true">
                   <option value="0">No</option>
                   <option value="1">Yes</option>
                 </select>
               </div>
+            </div>
 
-              <div class="form-group full-width form-actions">
+            <div class="ui-sticky-bar">
+              <span id="tabAddDirtyStatus" class="ui-sticky-bar-status" aria-live="polite">
+                <i class="fas fa-circle-info" aria-hidden="true"></i> Admin donor entry
+              </span>
+              <div class="ui-sticky-bar-actions">
                 <button type="button" id="btnBackToDirBottom" class="btn btn-secondary btn-back-directory">Cancel</button>
                 <button type="submit" id="tabAddSubmitBtn" class="btn btn-soft-red">
                   <i class="fas fa-check-circle" aria-hidden="true"></i> Save &amp; Add Donor Record
@@ -644,10 +679,24 @@
             </button>
           </div>
 
-          <div class="form-group" style="margin-bottom:1.25rem;">
-            <div class="search-row">
-              <input type="text" id="logSearchInput" class="form-control" placeholder="Filter audit logs by admin username, action type, or details...">
-              <button type="button" id="btnSearchLogs" class="btn btn-navy"><i class="fas fa-search" aria-hidden="true"></i> Search</button>
+          <div class="form-grid" style="margin-bottom:1.25rem;">
+            <div class="form-group full-width">
+              <label class="form-label" for="logSearchInput">Keyword Filter</label>
+              <div class="search-row">
+                <input type="text" id="logSearchInput" class="form-control" data-leading-icon="fa-search" data-clearable="true" placeholder="Filter audit logs by admin username, action type, or details...">
+                <button type="button" id="btnSearchLogs" class="btn btn-navy"><i class="fas fa-search" aria-hidden="true"></i> Search</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="logDateStart">Logs From <span class="ui-optional">(optional)</span></label>
+              <input type="date" id="logDateStart" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="logDateEnd">Logs To <span class="ui-optional">(optional)</span></label>
+              <input type="date" id="logDateEnd" class="form-control">
+            </div>
+            <div class="form-group full-width">
+              <div id="logDateRangePresets"></div>
             </div>
           </div>
 
@@ -689,19 +738,19 @@
           <form id="createAdminUserForm" class="form-grid" novalidate>
             <div class="form-group">
               <label class="form-label" for="newAdminUsername">Username <span class="required">*</span></label>
-              <input type="text" id="newAdminUsername" class="form-control" placeholder="e.g. staff_nss" required>
+              <input type="text" id="newAdminUsername" class="form-control" data-leading-icon="fa-user" placeholder="e.g. staff_nss" required>
             </div>
             <div class="form-group">
               <label class="form-label" for="newAdminName">Display Name <span class="required">*</span></label>
-              <input type="text" id="newAdminName" class="form-control" placeholder="Full Name" required>
+              <input type="text" id="newAdminName" class="form-control" data-leading-icon="fa-id-badge" placeholder="Full Name" required>
             </div>
-            <div class="form-group">
+            <div class="form-group full-width">
               <label class="form-label" for="newAdminEmail">Email <span class="required">*</span></label>
-              <input type="email" id="newAdminEmail" class="form-control" placeholder="staff@pondiuni.edu.in" required>
+              <input type="email" id="newAdminEmail" class="form-control" data-leading-icon="fa-envelope" placeholder="staff@pondiuni.edu.in" required>
             </div>
-            <div class="form-group">
+            <div class="form-group full-width">
               <label class="form-label" for="newAdminRole">Role <span class="required">*</span></label>
-              <select id="newAdminRole" class="form-select">
+              <select id="newAdminRole" class="form-select" data-ui-segmented="true">
                 <option value="staff">Staff (Manage &amp; Export)</option>
                 <option value="viewer">Viewer (Read-Only, Masked PII)</option>
                 <option value="super_admin">Super Admin (Full Control)</option>
@@ -709,10 +758,10 @@
             </div>
             <div class="form-group full-width">
               <label class="form-label" for="newAdminPassword">Password <span class="required">*</span></label>
-              <input type="password" id="newAdminPassword" class="form-control" placeholder="Min 8 chars, upper, lower, digit/symbol" required>
+              <input type="password" id="newAdminPassword" class="form-control" data-leading-icon="fa-lock" data-password-meter="true" placeholder="Min 8 chars, upper, lower, digit/symbol" required>
             </div>
             <div class="form-group full-width form-actions">
-              <button type="submit" class="btn btn-soft-red"><i class="fas fa-user-plus" aria-hidden="true"></i> Add Team Member</button>
+              <button type="submit" id="btnCreateAdminUser" class="btn btn-soft-red"><i class="fas fa-user-plus" aria-hidden="true"></i> Add Team Member</button>
             </div>
           </form>
 
@@ -768,9 +817,10 @@
     </div>
   </div>
 
-  <script src="/js/corbel-ui.js?v=3.0.2"></script>
+  <script src="/js/corbel-ui.js?v=4.1.0"></script>
   <script src="/js/shared-validator.js?v=1.0.0"></script>
-  <script src="/js/main.js?v=2.0.2"></script>
-  <script src="/js/admin.js?v=2.0.4"></script>
+  <script src="/js/main.js?v=4.1.0"></script>
+  <script src="/js/ui-controls.js?v=4.1.0"></script>
+  <script src="/js/admin.js?v=4.1.0"></script>
 </body>
 </html>

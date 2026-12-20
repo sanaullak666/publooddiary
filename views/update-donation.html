@@ -7,7 +7,7 @@
   <title>Update Donation Record · PU Blood Diary</title>
   <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=3.0.2">
+  <link rel="stylesheet" href="/css/style.css?v=4.1.0">
 </head>
 <body>
 
@@ -58,12 +58,12 @@
         <div class="form-group">
           <label class="form-label" for="identifier">Register Number, Registered Email, or Mobile Number <span class="required">*</span></label>
           <div class="lookup-row">
-            <input type="text" id="identifier" name="identifier" class="form-control" placeholder="Enter Reg No, Email, or Mobile..." aria-describedby="identifier-error" required>
+            <input type="text" id="identifier" name="identifier" class="form-control" data-leading-icon="fa-id-card" data-clearable="true" placeholder="Enter Reg No, Email, or Mobile..." aria-describedby="identifier-error" required>
             <button type="submit" class="btn btn-soft-red">
               <i class="fas fa-search" aria-hidden="true"></i> Search
             </button>
           </div>
-          <div id="identifier-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+          <div id="identifier-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
         </div>
       </form>
 
@@ -85,7 +85,7 @@
             <label class="form-label" for="new_donation_date">New Last Blood Donated Date <span class="required">*</span></label>
             <input type="date" id="new_donation_date" name="new_donation_date" class="form-control" aria-describedby="new-date-hint new_donation_date-error" required>
             <span id="new-date-hint" class="form-hint">Future dates are not allowed.</span>
-            <div id="new_donation_date-error" class="form-hint text-danger" role="alert" style="display:none;"></div>
+            <div id="new_donation_date-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 
           <button type="submit" class="btn btn-soft-red btn-block">
@@ -108,9 +108,10 @@
     <div class="footer-copyright">&copy; NSS Pondicherry University. All Rights Reserved.</div>
   </footer>
 
-  <script src="/js/corbel-ui.js?v=3.0.2"></script>
+  <script src="/js/corbel-ui.js?v=4.1.0"></script>
   <script src="/js/shared-validator.js?v=1.0.0"></script>
-  <script src="/js/main.js?v=2.0.2"></script>
-  <script src="/js/update-donation.js?v=2.0.2"></script>
+  <script src="/js/main.js?v=4.1.0"></script>
+  <script src="/js/ui-controls.js?v=4.1.0"></script>
+  <script src="/js/update-donation.js?v=4.1.0"></script>
 </body>
 </html>

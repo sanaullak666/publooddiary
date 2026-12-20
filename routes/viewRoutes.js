@@ -57,6 +57,15 @@ router.get('/404', (req, res) => {
   sendView(res, '404.html');
 });
 
+// Dev-only Component Gallery Route
+router.get('/dev/gallery', (req, res) => {
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_DEV_GALLERY !== 'true') {
+    res.status(404);
+    return sendView(res, '404.html');
+  }
+  return sendView(res, 'dev-gallery.html');
+});
+
 router.get(['/favicon.ico', '/favicon.png'], (req, res) => {
   const possibleFavicons = [
     path.join(__dirname, '..', 'public', 'images', 'nsslogo.jpg'),

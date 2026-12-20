@@ -7,7 +7,7 @@
   <title>Admin Login · PU Blood Diary</title>
   <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=3.0.2">
+  <link rel="stylesheet" href="/css/style.css?v=4.1.0">
 </head>
 <body class="page-login">
 
@@ -58,18 +58,18 @@
         <p class="card-subtitle" id="loginCardSub">NSS Pondicherry University Portal</p>
       </div>
 
-      <div id="loginErrorBox" class="notice-banner" role="alert" style="display:none; margin-bottom:14px;"></div>
+      <div id="loginErrorBox" class="ui-alert ui-alert-error" role="alert" style="display:none; margin-bottom:14px;"></div>
 
       <!-- Sign In Form -->
       <form id="adminLoginForm" novalidate>
         <div class="form-group">
           <label class="form-label" for="adminUsername">Username <span class="required">*</span></label>
-          <input type="text" id="adminUsername" name="username" class="form-control" placeholder="Enter admin username" required autocomplete="username">
+          <input type="text" id="adminUsername" name="username" class="form-control" data-leading-icon="fa-user" placeholder="Enter admin username" required autocomplete="username">
         </div>
 
         <div class="form-group">
           <label class="form-label" for="adminPassword">Password <span class="required">*</span></label>
-          <input type="password" id="adminPassword" name="password" class="form-control" placeholder="Enter admin password" required autocomplete="current-password">
+          <input type="password" id="adminPassword" name="password" class="form-control" data-leading-icon="fa-lock" placeholder="Enter admin password" required autocomplete="current-password">
         </div>
 
         <button type="submit" class="btn btn-soft-red btn-block" style="margin-top:6px;">
@@ -86,7 +86,7 @@
         <form id="forgotRequestForm" style="display:grid; gap:12px;" novalidate>
           <div class="form-group">
             <label class="form-label" for="resetIdentifier">Admin Username or Email <span class="required">*</span></label>
-            <input type="text" id="resetIdentifier" class="form-control" placeholder="Enter username or email" required>
+            <input type="text" id="resetIdentifier" class="form-control" data-leading-icon="fa-user" placeholder="Enter username or email" required>
           </div>
           <button type="submit" class="btn btn-soft-red btn-block">Request Reset Token</button>
         </form>
@@ -94,11 +94,11 @@
         <form id="resetSubmitForm" style="display:grid; gap:12px; padding-top:12px; border-top:1px dashed var(--cb-line-2);" novalidate>
           <div class="form-group">
             <label class="form-label" for="resetTokenInput">Reset Token <span class="required">*</span></label>
-            <input type="text" id="resetTokenInput" class="form-control" placeholder="Paste reset token" required>
+            <input type="text" id="resetTokenInput" class="form-control" data-leading-icon="fa-key" placeholder="Paste reset token" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="resetNewPassword">New Password <span class="required">*</span></label>
-            <input type="password" id="resetNewPassword" class="form-control" placeholder="Min 8 chars, upper, lower, digit/symbol" autocomplete="new-password" required>
+            <input type="password" id="resetNewPassword" class="form-control" data-leading-icon="fa-lock" data-password-meter="true" placeholder="Min 8 chars, upper, lower, digit/symbol" autocomplete="new-password" required>
           </div>
           <button type="submit" class="btn btn-soft-red btn-block">Set New Password</button>
         </form>
@@ -120,10 +120,13 @@
     <div class="footer-copyright">&copy; NSS Pondicherry University. All Rights Reserved.</div>
   </footer>
 
-  <script src="/js/corbel-ui.js?v=3.0.2"></script>
-  <script src="/js/main.js?v=2.0.2"></script>
+  <script src="/js/corbel-ui.js?v=4.1.0"></script>
+  <script src="/js/main.js?v=4.1.0"></script>
+  <script src="/js/ui-controls.js?v=4.1.0"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
+      if (window.UiControls) window.UiControls.enhanceAll(document);
+
       const loginForm = document.getElementById('adminLoginForm');
       const forgotPanel = document.getElementById('forgotPasswordPanel');
       const errBox = document.getElementById('loginErrorBox');
@@ -132,8 +135,9 @@
 
       function showAuthAlert(msg, isSuccess = false) {
         if (!errBox) return;
+        errBox.className = `ui-alert ${isSuccess ? 'ui-alert-success' : 'ui-alert-error'}`;
         errBox.style.display = 'flex';
-        errBox.innerHTML = `<i class="fas ${isSuccess ? 'fa-check-circle text-success' : 'fa-exclamation-circle text-danger'}" aria-hidden="true"></i><div>${escapeHtml(msg)}</div>`;
+        errBox.innerHTML = `<i class="fas ${isSuccess ? 'fa-check-circle' : 'fa-exclamation-circle'}" aria-hidden="true"></i><div>${escapeHtml(msg)}</div>`;
       }
 
       document.getElementById('btnShowForgot')?.addEventListener('click', () => {
@@ -165,11 +169,9 @@
           }
 
           const submitBtn = loginForm.querySelector('button[type="submit"]');
-          const originalText = submitBtn.innerHTML;
 
           try {
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2" aria-hidden="true"></i> Authenticating...';
+            if (window.UiControls) window.UiControls.setButtonLoading(submitBtn, true, 'Authenticating...');
 
             const res = await apiFetch('/api/admin/login', {
               method: 'POST',
@@ -190,8 +192,7 @@
             console.error(err);
             showAuthAlert('Network error during login. Please try again.');
           } finally {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalText;
+            if (window.UiControls) window.UiControls.setButtonLoading(submitBtn, false);
           }
         });
       }

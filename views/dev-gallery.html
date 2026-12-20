@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-palette="mono">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Component Gallery (Dev) · PU Blood Diary</title>
+  <script>try{var t=localStorage.getItem('cb-theme');var p=localStorage.getItem('cb-palette');if(t)document.documentElement.setAttribute('data-theme',t);if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}</script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/css/style.css?v=4.1.0">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-container">
+      <a href="/" class="brand-wrapper">
+        <div class="brand-logos">
+          <img src="/images/nsslogo.jpg" alt="NSS" class="header-logo-nss">
+          <img src="/images/pondilogo.png" alt="Pondicherry University" class="header-logo-pu">
+          <img src="/images/40yearslogo.jpg" alt="40 Years" class="header-logo-40">
+        </div>
+        <div class="brand-text">
+          <h1>UI Component Gallery</h1>
+          <span class="brand-tagline">Dev-only verification · All 4 Corbel palettes &amp; states</span>
+        </div>
+      </a>
+
+      <div class="header-controls">
+        <button type="button" class="cb-icon-btn" data-cb-theme-toggle aria-label="Switch theme" title="Toggle theme"><i class="fas fa-moon" aria-hidden="true"></i></button>
+        <button type="button" class="cb-icon-btn" data-cb-palette-trigger aria-expanded="false" aria-controls="cbAppearancePopover" aria-label="Change colour palette" title="Appearance"><i class="fas fa-palette" aria-hidden="true"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="glass-card">
+      <div class="card-header">
+        <h1 class="card-title">Shared Form Controls &amp; Feedback Gallery</h1>
+        <p class="card-subtitle">Interactive reference for every shared control across default, hover, focus, filled, error, success, disabled, and loading states.</p>
+        <div class="cb-palette-grid cb-palette-grid-4" data-cb-inline-palettes role="radiogroup" aria-label="Palette switcher" style="margin-top:14px;"></div>
+      </div>
+
+      <form id="galleryForm" class="ui-gallery-grid" novalidate>
+        <!-- Text Inputs -->
+        <section class="ui-gallery-card">
+          <h2>1. Text Inputs, Affixes &amp; States</h2>
+          <div class="ui-field">
+            <label class="ui-label" for="galTextDefault">Default / Leading Icon</label>
+            <input type="text" id="galTextDefault" class="form-control" data-leading-icon="fa-user" placeholder="Enter donor name">
+            <span class="ui-hint">Helper text below field</span>
+          </div>
+          <div class="ui-field">
+            <label class="ui-label" for="galPhonePrefix">Phone Prefix &amp; Filled</label>
+            <input type="tel" id="galPhonePrefix" class="form-control" data-prefix="+91" value="9876543210">
+          </div>
+          <div class="ui-field">
+            <label class="ui-label" for="galWeightSuffix">Number Suffix &amp; Valid</label>
+            <input type="number" id="galWeightSuffix" class="form-control" data-suffix="kg" data-valid="true" value="64">
+          </div>
+          <div class="ui-field">
+            <label class="ui-label" for="galSearchClear">Search with Clear Button</label>
+            <input type="search" id="galSearchClear" class="form-control" data-leading-icon="fa-search" data-clearable="true" value="Puducherry">
+          </div>
+          <div class="ui-field">
+            <label class="ui-label" for="galErrorInput">Error State</label>
+            <input type="email" id="galErrorInput" class="form-control" aria-invalid="true" value="invalid-email">
+            <div class="ui-error" role="alert"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>Enter a valid email address.</span></div>
+          </div>
+          <div class="ui-field">
+            <label class="ui-label" for="galDisabledInput">Disabled &amp; Read-Only</label>
+            <div class="form-grid">
+              <input type="text" id="galDisabledInput" class="form-control" value="Disabled field" disabled>
+              <input type="text" class="form-control" value="PUBD-00014" readonly aria-label="Read-only ID">
+            </div>
+          </div>
+        </section>
+
+        <!-- Password & Textarea -->
+        <section class="ui-gallery-card">
+          <h2>2. Password Meter &amp; Auto-Grow Textarea</h2>
+          <div class="ui-field">
+            <label class="ui-label" for="galPassword">Password with Toggle &amp; Strength Meter</label>
+            <input type="password" id="galPassword" class="form-control" data-leading-icon="fa-lock" data-password-meter="true" value="Blood@2026">
+          </div>
+          <div class="ui-field">
+            <label class="ui-label" for="galTextarea">Auto-Grow Textarea</label>
+            <textarea id="galTextarea" class="form-control" maxlength="200" placeholder="Write emergency requirement details..."></textarea>
+            <span class="ui-hint">Grows smoothly with a live character counter.</span>
+          </div>
+        </section>
+
+        <!-- Select, Combobox, Multi-Select & DatePicker -->
+        <section class="ui-gallery-card">
+          <h2>3. Custom Select, Combobox, Multi-Select &amp; Dates</h2>
+          <div class="ui-field">
+            <label class="ui-label" for="galSelect">Standard Custom Select</label>
+            <select id="galSelect" class="form-select">
+              <option value="">-- Choose Gender --</option>
+              <option value="Male">Male</option>
+              <option value="Female" selected>Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="ui-field">
+            <label class="ui-label" for="galCombobox">Searchable Combobox (45+ Depts)</label>
+            <select id="galCombobox" class="form-select" data-searchable="true">
+              <option value="">-- Select Department --</option>
+            </select>
+          </div>
+          <div class="ui-field">
+            <label class="ui-label" for="galMulti">Multi-Select Filter Chips</label>
+            <select id="galMulti" class="form-select" multiple data-multiselect="true">
+              <option value="English" selected>English</option>
+              <option value="Tamil" selected>Tamil</option>
+              <option value="Hindi">Hindi</option>
+              <option value="Malayalam">Malayalam</option>
+              <option value="Telugu">Telugu</option>
+            </select>
+          </div>
+          <div class="form-grid">
+            <div class="ui-field">
+              <label class="ui-label" for="galDateStart">Date Picker (From)</label>
+              <input type="date" id="galDateStart" class="form-control">
+            </div>
+            <div class="ui-field">
+              <label class="ui-label" for="galDateEnd">Date Picker (To)</label>
+              <input type="date" id="galDateEnd" class="form-control">
+            </div>
+          </div>
+          <div id="galDatePresets"></div>
+        </section>
+
+        <!-- Choice Controls & Blood Chips -->
+        <section class="ui-gallery-card">
+          <h2>4. Blood Chips, Choices, Switch &amp; File Dropzone</h2>
+          <div class="ui-field">
+            <label class="ui-label" for="galBloodSelect">Blood Group Pill Chips</label>
+            <select id="galBloodSelect" class="form-select" data-ui-blood-chips="true">
+              <option value="A+">A+</option><option value="A-">A-</option>
+              <option value="B+">B+</option><option value="B-">B-</option>
+              <option value="AB+">AB+</option><option value="AB-">AB-</option>
+              <option value="O+" selected>O+</option><option value="O-">O-</option>
+              <option value="Bombay Blood Group (hh)">Bombay Blood Group (hh)</option>
+              <option value="Rh-null (Rare)">Rh-null (Rare)</option>
+            </select>
+          </div>
+          <div class="form-grid">
+            <div class="ui-field">
+              <span class="ui-label">Segmented Control</span>
+              <div class="radio-group">
+                <label class="radio-label"><input type="radio" name="galSeg" value="1"><span>Yes</span></label>
+                <label class="radio-label"><input type="radio" name="galSeg" value="0" checked><span>No</span></label>
+              </div>
+            </div>
+            <div class="ui-field">
+              <span class="ui-label">Toggle Switch &amp; Checkboxes</span>
+              <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+                <label class="ui-switch">
+                  <input type="checkbox" class="ui-switch-input" checked>
+                  <span class="ui-switch-track"></span>
+                  <span>Active</span>
+                </label>
+                <label class="ui-check-wrap">
+                  <input type="checkbox" id="galIndeterminate" class="ui-check-input">
+                  <span class="ui-check-box"><svg viewBox="0 0 16 16"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"></polyline></svg></span>
+                  <span>Select All</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div id="galDropzone"></div>
+        </section>
+
+        <!-- Buttons, Alerts, Toasts & Modals -->
+        <section class="ui-gallery-card" style="grid-column:1 / -1;">
+          <h2>5. Buttons, Alerts, Toasts &amp; Modal Triggers</h2>
+          <div class="ui-btn-group">
+            <button type="button" class="btn btn-primary">Primary</button>
+            <button type="button" class="btn btn-secondary">Secondary</button>
+            <button type="button" class="btn btn-ghost">Ghost</button>
+            <button type="button" class="btn btn-danger">Danger</button>
+            <button type="button" class="btn btn-wa"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp</button>
+            <button type="button" class="btn btn-primary is-loading" disabled><span class="ui-btn-spinner" aria-hidden="true"></span><span>Loading...</span></button>
+            <button type="button" class="btn ui-btn-icon" data-tooltip="Icon Tooltip" aria-label="Sample icon button"><i class="fas fa-bell" aria-hidden="true"></i></button>
+          </div>
+          <div class="form-grid">
+            <div class="ui-alert ui-alert-success"><i class="fas fa-check-circle" aria-hidden="true"></i><span>Success banner with icon and readable contrast.</span></div>
+            <div class="ui-alert ui-alert-warning"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><span>Warning banner for eligibility notices.</span></div>
+            <div class="ui-alert ui-alert-error"><i class="fas fa-times-circle" aria-hidden="true"></i><span>Error summary alert banner.</span></div>
+            <div class="ui-alert ui-alert-info"><i class="fas fa-info-circle" aria-hidden="true"></i><span>Informational privacy notice banner.</span></div>
+          </div>
+          <div class="ui-btn-group">
+            <button type="button" class="btn btn-sm btn-secondary" data-gal-toast="success">Toast Success</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-gal-toast="warning">Toast Warning</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-gal-toast="info">Toast Info</button>
+            <button type="button" class="btn btn-sm btn-danger" data-gal-toast="error">Toast Error</button>
+            <button type="button" class="btn btn-sm btn-primary" id="galOpenModal">Open Focus-Trapped Modal</button>
+          </div>
+        </section>
+      </form>
+    </div>
+  </main>
+
+  <script src="/js/corbel-ui.js?v=4.1.0"></script>
+  <script src="/js/main.js?v=4.1.0"></script>
+  <script src="/js/ui-controls.js?v=4.1.0"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const deptSel = document.getElementById('galCombobox');
+      (window.PU_DEPARTMENTS || []).forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = d;
+        deptSel.appendChild(opt);
+      });
+      document.getElementById('galIndeterminate').indeterminate = true;
+      UiControls.enhanceBloodChips(document.getElementById('galBloodSelect'));
+      UiControls.enhanceAll(document);
+      UiControls.initDateRangePresets(document.getElementById('galDateStart'), document.getElementById('galDateEnd'), document.getElementById('galDatePresets'));
+      UiControls.initDropzone(document.getElementById('galDropzone'));
+
+      document.querySelectorAll('[data-gal-toast]').forEach(btn => {
+        btn.addEventListener('click', () => showToast(`Sample ${btn.dataset.galToast} toast message`, btn.dataset.galToast));
+      });
+      document.getElementById('galOpenModal')?.addEventListener('click', () => {
+        showModal({
+          title: 'Confirm Modal Demo',
+          centered: true,
+          body: '<p>Modals trap keyboard focus, close on Escape, scroll cleanly on long content, and adapt to a bottom sheet at 375px mobile.</p>',
+          footerButtons: [
+            { text: 'Cancel', class: 'btn-secondary', onClick: (c) => c() },
+            { text: 'Confirm', class: 'btn-primary', onClick: (c) => { showToast('Confirmed!', 'success'); c(); } }
+          ]
+        });
+      });
+    });
+  </script>
+</body>
+</html>

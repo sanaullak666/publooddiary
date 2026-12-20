@@ -12,20 +12,24 @@ document.addEventListener('DOMContentLoaded', () => {
   if (newDateInput) {
     newDateInput.setAttribute('max', new Date().toISOString().split('T')[0]);
   }
+  if (window.UiControls) {
+    window.UiControls.enhanceAll(document);
+  }
 
   let currentDonor = null;
   let isUpdating = false;
 
   function showInlineError(el, errEl, msg) {
     if (!el || !errEl) return;
+    errEl.classList.add('ui-error');
     if (msg) {
       el.setAttribute('aria-invalid', 'true');
+      errEl.classList.remove('is-collapsed');
       errEl.style.display = 'flex';
-      errEl.style.alignItems = 'center';
-      errEl.style.gap = '6px';
       errEl.innerHTML = `<i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>${escapeHtml(msg)}</span>`;
     } else {
       el.removeAttribute('aria-invalid');
+      errEl.classList.add('is-collapsed');
       errEl.style.display = 'none';
       errEl.innerHTML = '';
     }
@@ -62,11 +66,13 @@ document.addEventListener('DOMContentLoaded', () => {
     showInlineError(identifierInput, identifierErr, '');
 
     const searchBtn = lookupForm.querySelector('button[type="submit"]');
-    const originalHtml = searchBtn.innerHTML;
 
     try {
-      searchBtn.disabled = true;
-      searchBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Searching...';
+      if (window.UiControls) {
+        window.UiControls.setButtonLoading(searchBtn, true, 'Searching...');
+      } else {
+        searchBtn.disabled = true;
+      }
 
       const res = await fetch(`/api/donors/lookup?identifier=${encodeURIComponent(identifier)}`);
       const data = await res.json();
@@ -83,6 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('dispEligibility').textContent = elig.message || elig.text;
 
         newDateInput.value = currentDonor.last_donated_date || '';
+        newDateInput.dispatchEvent(new Event('change', { bubbles: true }));
         showInlineError(newDateInput, dateErr, '');
         donorInfoCard.style.display = 'block';
         donorInfoCard.classList.add('active');
@@ -98,8 +105,12 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error('Lookup Error:', err);
       showToast('Network error while searching donor record.', 'error');
     } finally {
-      searchBtn.disabled = false;
-      searchBtn.innerHTML = originalHtml;
+      if (window.UiControls) {
+        window.UiControls.setButtonLoading(searchBtn, false);
+      } else {
+        searchBtn.disabled = false;
+        searchBtn.innerHTML = originalHtml;
+      }
     }
   });
 
@@ -130,12 +141,14 @@ document.addEventListener('DOMContentLoaded', () => {
     showInlineError(newDateInput, dateErr, '');
 
     const updateBtn = updateForm.querySelector('button[type="submit"]');
-    const originalHtml = updateBtn.innerHTML;
 
     try {
       isUpdating = true;
-      updateBtn.disabled = true;
-      updateBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Updating...';
+      if (window.UiControls) {
+        window.UiControls.setButtonLoading(updateBtn, true, 'Updating...');
+      } else {
+        updateBtn.disabled = true;
+      }
 
       const res = await apiFetch('/api/donors/update-donation-date', {
         method: 'POST',
@@ -157,6 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         showModal({
           title: 'Update Successful',
+          centered: true,
           body: `
             <div style="text-align:center; padding:1rem;">
               <div style="font-size:2.8rem; color:var(--cb-up);"><i class="fas fa-check-circle" aria-hidden="true"></i></div>
@@ -184,8 +198,12 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Network error while updating donation date. Please try again.', 'error');
     } finally {
       isUpdating = false;
-      updateBtn.disabled = false;
-      updateBtn.innerHTML = originalHtml;
+      if (window.UiControls) {
+        window.UiControls.setButtonLoading(updateBtn, false);
+      } else {
+        updateBtn.disabled = false;
+        updateBtn.innerHTML = originalHtml;
+      }
     }
   });
 });

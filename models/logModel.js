@@ -11,7 +11,7 @@ const LogModel = {
   },
 
   async getLogs(options = {}) {
-    const { search, page = 1, limit = 15 } = options;
+    const { search, dateStart, dateEnd, page = 1, limit = 15 } = options;
     const whereConditions = [];
     const params = [];
 
@@ -19,6 +19,16 @@ const LogModel = {
       const term = `%${search.trim()}%`;
       whereConditions.push('(admin_username LIKE ? OR action LIKE ? OR details LIKE ?)');
       params.push(term, term, term);
+    }
+
+    if (dateStart && /^\d{4}-\d{2}-\d{2}$/.test(dateStart)) {
+      whereConditions.push('DATE(created_at) >= ?');
+      params.push(dateStart);
+    }
+
+    if (dateEnd && /^\d{4}-\d{2}-\d{2}$/.test(dateEnd)) {
+      whereConditions.push('DATE(created_at) <= ?');
+      params.push(dateEnd);
     }
 
     const whereSql = whereConditions.length > 0 ? 'WHERE ' + whereConditions.join(' AND ') : '';
