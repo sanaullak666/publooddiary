@@ -142,6 +142,10 @@
 
   function animateCount(el, target, suffix = '', duration = 750) {
     if (!el) return;
+    if (el._cbRafId) {
+      cancelAnimationFrame(el._cbRafId);
+      el._cbRafId = null;
+    }
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce || target === 0) {
       el.textContent = Math.round(target).toLocaleString('en-US') + suffix;
@@ -153,9 +157,13 @@
       const eased = 1 - Math.pow(1 - t, 3);
       const val = Math.round(target * eased);
       el.textContent = val.toLocaleString('en-US') + suffix;
-      if (t < 1) requestAnimationFrame(tick);
+      if (t < 1) {
+        el._cbRafId = requestAnimationFrame(tick);
+      } else {
+        el._cbRafId = null;
+      }
     }
-    requestAnimationFrame(tick);
+    el._cbRafId = requestAnimationFrame(tick);
   }
 
   function renderGauge(pctVal) {
@@ -346,7 +354,7 @@
     if (!document.getElementById('cbAdminOverview')) return;
     setOverviewError('');
     try {
-      const res = await fetch('/api/admin/stats', { credentials: 'same-origin' });
+      const res = await fetch('/api/admin/stats', { credentials: 'same-origin', cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (!data.success || !data.stats) throw new Error('Invalid stats response');

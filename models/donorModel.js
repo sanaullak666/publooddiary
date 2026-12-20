@@ -392,6 +392,19 @@ const DonorModel = {
     let activeCount = 0;
 
     rows.forEach(r => {
+      const isActiveDonor = Number(r.is_active) !== 0;
+      const isNotRejected = r.approval_status !== 'rejected';
+      const isAvailableInPool = isActiveDonor && isNotRejected;
+
+      if (r.approval_status === 'pending') pendingCount += 1;
+      if (isActiveDonor) activeCount += 1;
+
+      if (r.created_at && String(r.created_at).slice(0, 10) >= cutoff30) {
+        newRegistrations += 1;
+      }
+
+      if (!isAvailableInPool) return;
+
       const bg = r.blood_group || 'Unknown';
       byBloodGroup[bg] = (byBloodGroup[bg] || 0) + 1;
 
@@ -401,13 +414,6 @@ const DonorModel = {
       const elig = DonorSchema.getDonationEligibility(r.last_donated_date, r.gender);
       if (elig.eligible) eligibleNow += 1;
       else waitingNow += 1;
-
-      if (r.approval_status === 'pending') pendingCount += 1;
-      if (Number(r.is_active) !== 0) activeCount += 1;
-
-      if (r.created_at && String(r.created_at).slice(0, 10) >= cutoff30) {
-        newRegistrations += 1;
-      }
     });
 
     return {
