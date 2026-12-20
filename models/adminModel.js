@@ -4,9 +4,9 @@ const AdminModel = {
   normalizeRole(role) {
     const r = String(role || '').trim().toLowerCase();
     if (r === 'administrator' || r === 'super_admin' || r === 'super admin') return 'super_admin';
-    if (r === 'staff') return 'staff';
+    if (r === 'coordinator' || r === 'staff') return 'coordinator';
     if (r === 'viewer') return 'viewer';
-    return 'viewer';
+    return 'coordinator';
   },
 
   async findByUsername(username) {

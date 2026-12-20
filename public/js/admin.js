@@ -13,7 +13,7 @@ function getStates() { return window.INDIAN_STATES_UTS || []; }
 function getLangs() { return window.CONSTITUTIONAL_LANGUAGES || []; }
 
 function canWrite() {
-  return currentAdminRole === 'super_admin' || currentAdminRole === 'staff';
+  return currentAdminRole === 'super_admin' || currentAdminRole === 'coordinator';
 }
 
 function canDeleteOrManageTeam() {
@@ -1508,9 +1508,15 @@ async function loadTeamUsers() {
         <td><strong>${escapeHtml(u.name)}</strong></td>
         <td>${escapeHtml(u.email)}</td>
         <td>
-          <div style="min-width:155px;">
+          <div style="min-width:165px;">
             <select class="form-select" data-user-role-id="${u.id}">
-              ${['super_admin', 'staff', 'viewer'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+              ${[
+                { value: 'super_admin', label: 'Super Admin' },
+                { value: 'coordinator', label: 'Coordinator' }
+              ].map(r => {
+                const effectiveRole = u.role === 'staff' ? 'coordinator' : u.role;
+                return `<option value="${r.value}" ${effectiveRole === r.value ? 'selected' : ''}>${r.label}</option>`;
+              }).join('')}
             </select>
           </div>
         </td>

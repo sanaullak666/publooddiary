@@ -11,19 +11,19 @@ router.post('/forgot-password', loginLimiter, AdminController.forgotPassword);
 router.post('/reset-password', loginLimiter, AdminController.resetPassword);
 router.get('/session', AdminController.getSessionStatus);
 
-// Read-only Stats & Directory (All authenticated roles: super_admin, staff, viewer)
+// Read-only Stats & Directory (All authenticated roles: super_admin, coordinator)
 router.get('/stats', requireAdmin, AdminController.getStats);
 router.get('/donors', requireAdmin, AdminController.getDonors);
 router.get('/donors/:id', requireAdmin, AdminController.getDonorById);
 router.get('/logs', requireAdmin, AdminController.getActivityLogs);
 
-// Staff & Super Admin Mutations
-router.post('/donors', requireAdmin, requireRole('super_admin', 'staff'), AdminController.createDonor);
-router.put('/donors/:id', requireAdmin, requireRole('super_admin', 'staff'), AdminController.updateDonor);
-router.patch('/donors/:id/status', requireAdmin, requireRole('super_admin', 'staff'), AdminController.updateDonorStatus);
-router.post('/donors/bulk', requireAdmin, requireRole('super_admin', 'staff'), AdminController.bulkAction);
-router.post('/donors/:id/history', requireAdmin, requireRole('super_admin', 'staff'), AdminController.addDonationHistory);
-router.get('/export', requireAdmin, requireRole('super_admin', 'staff'), AdminController.exportDonors);
+// Coordinator & Super Admin Mutations
+router.post('/donors', requireAdmin, requireRole('super_admin', 'coordinator'), AdminController.createDonor);
+router.put('/donors/:id', requireAdmin, requireRole('super_admin', 'coordinator'), AdminController.updateDonor);
+router.patch('/donors/:id/status', requireAdmin, requireRole('super_admin', 'coordinator'), AdminController.updateDonorStatus);
+router.post('/donors/bulk', requireAdmin, requireRole('super_admin', 'coordinator'), AdminController.bulkAction);
+router.post('/donors/:id/history', requireAdmin, requireRole('super_admin', 'coordinator'), AdminController.addDonationHistory);
+router.get('/export', requireAdmin, requireRole('super_admin', 'coordinator'), AdminController.exportDonors);
 
 // Super Admin Only (Soft delete & team role management)
 router.delete('/donors/:id', requireAdmin, requireRole('super_admin'), AdminController.deleteDonor);
