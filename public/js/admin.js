@@ -1058,7 +1058,7 @@ async function editDonorRecord(id) {
 
           <div class="form-group">
             <label class="form-label" for="editRegNo">Register Number <span class="required">*</span></label>
-            <input type="text" id="editRegNo" class="form-control" data-leading-icon="fa-id-card" value="${escapeHtml(d.register_number)}" required>
+            <input type="text" id="editRegNo" class="form-control" data-leading-icon="fa-id-card" data-uppercase="true" value="${escapeHtml(d.register_number)}" required>
             <div id="editRegNo-error" class="ui-error is-collapsed" role="alert" style="display:none;"></div>
           </div>
 

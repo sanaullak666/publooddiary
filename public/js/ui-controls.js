@@ -23,7 +23,13 @@
     closeActiveFloating();
   });
 
-  window.addEventListener('resize', closeActiveFloating);
+  window.addEventListener('resize', () => {
+    if (activeFloating && typeof activeFloating.reposition === 'function') {
+      activeFloating.reposition();
+    } else {
+      closeActiveFloating();
+    }
+  });
 
   function positionFloatingPanel(trigger, panel, maxH = 310) {
     const rect = trigger.getBoundingClientRect();
@@ -141,6 +147,21 @@
 
       el.classList.add('ui-control-inner');
       if (isTextarea) el.classList.add('ui-textarea');
+      if (el.dataset.uppercase === 'true') {
+        el.style.textTransform = 'uppercase';
+        el.setAttribute('autocapitalize', 'characters');
+        el.addEventListener('input', () => {
+          const start = el.selectionStart;
+          const end = el.selectionEnd;
+          const upper = el.value.toUpperCase();
+          if (el.value !== upper) {
+            el.value = upper;
+            if (typeof start === 'number' && typeof end === 'number') {
+              try { el.setSelectionRange(start, end); } catch (_) {}
+            }
+          }
+        });
+      }
       wrap.appendChild(el);
 
       if (el.dataset.suffix && !isTextarea) {
@@ -404,13 +425,23 @@
         positionFloatingPanel(trigger, panel, 320);
 
         trigger.setAttribute('aria-expanded', 'true');
-        activeFloating = { trigger, panel, close: closePanel };
+        activeFloating = {
+          trigger,
+          panel,
+          close: closePanel,
+          reposition: () => positionFloatingPanel(trigger, panel, 320)
+        };
 
         const searchEl = panel.querySelector('.ui-select-search');
         if (searchEl) {
-          searchEl.addEventListener('input', () => renderOptionsList(searchEl.value));
+          searchEl.addEventListener('input', () => {
+            renderOptionsList(searchEl.value);
+            positionFloatingPanel(trigger, panel, 320);
+          });
           searchEl.addEventListener('keydown', handleKeyNav);
-          setTimeout(() => searchEl.focus(), 10);
+          if (!window.matchMedia('(pointer: coarse)').matches) {
+            setTimeout(() => searchEl.focus({ preventScroll: true }), 10);
+          }
         }
       }
 
@@ -435,6 +466,13 @@
       }
 
       trigger.addEventListener('click', (e) => { e.stopPropagation(); openPanel(); });
+      if (labelEl) {
+        labelEl.addEventListener('click', (e) => {
+          e.preventDefault();
+          trigger.focus();
+          openPanel();
+        });
+      }
       trigger.addEventListener('keydown', handleKeyNav);
       select.addEventListener('change', renderTrigger);
       select.form?.addEventListener('reset', () => setTimeout(renderTrigger, 10));
@@ -616,7 +654,12 @@
         positionFloatingPanel(wrap, calPanel, 350);
 
         trigger.setAttribute('aria-expanded', 'true');
-        activeFloating = { trigger, panel: calPanel, close: closeCal };
+        activeFloating = {
+          trigger,
+          panel: calPanel,
+          close: closeCal,
+          reposition: () => positionFloatingPanel(wrap, calPanel, 350)
+        };
         calPanel.addEventListener('keydown', (e) => {
           if (e.key === 'Escape') closeCal(true);
         });
