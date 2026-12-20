@@ -139,8 +139,10 @@ function showToast(message, type = 'success') {
         <p style="margin-top:1px; font-size:0.88rem;">${message}</p>
       </div>
     </div>
-    <button onclick="this.parentElement.remove()" style="background:none; border:none; color:inherit; cursor:pointer; font-size:1.1rem; opacity:0.6;">&times;</button>
+    <button type="button" class="toast-close-btn" aria-label="Dismiss notification" style="background:none; border:none; color:inherit; cursor:pointer; font-size:1.1rem; opacity:0.6;">&times;</button>
   `;
+
+  toast.querySelector('.toast-close-btn')?.addEventListener('click', () => toast.remove());
 
   container.appendChild(toast);
 
@@ -162,12 +164,13 @@ function showModal({ title, body, footerButtons = [] }) {
       <div class="modal-content">
         <div class="modal-header">
           <h3 class="modal-title" id="globalModalTitle">Modal Title</h3>
-          <button class="modal-close" onclick="closeModal()">&times;</button>
+          <button type="button" class="modal-close" aria-label="Close">&times;</button>
         </div>
         <div class="modal-body" id="globalModalBody"></div>
         <div class="modal-footer" id="globalModalFooter"></div>
       </div>
     `;
+    backdrop.querySelector('.modal-close')?.addEventListener('click', closeModal);
     document.body.appendChild(backdrop);
   }
 

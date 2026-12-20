@@ -42,6 +42,37 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnNavRegisterDonor')?.addEventListener('click', () => switchAdminTab('addDonor'));
   document.getElementById('btnBackToDirTop')?.addEventListener('click', () => switchAdminTab('directory'));
   document.getElementById('btnBackToDirBottom')?.addEventListener('click', () => switchAdminTab('directory'));
+  document.querySelectorAll('[data-dock-tab]').forEach(btn => {
+    btn.addEventListener('click', () => switchAdminTab(btn.dataset.dockTab));
+  });
+  document.querySelectorAll('[data-kpi-action]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.kpiAction;
+      if (action === 'focus-search') {
+        const el = document.getElementById('adminSearchInput');
+        document.getElementById('adminFilterForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (el) setTimeout(() => el.focus({ preventScroll: true }), 180);
+      } else if (action === 'focus-blood-group') {
+        const el = document.getElementById('adminFilterBloodGroup');
+        document.getElementById('adminFilterForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (el) setTimeout(() => el.focus({ preventScroll: true }), 180);
+      } else if (action === 'tab-logs') {
+        switchAdminTab('logs');
+      } else if (action === 'tab-add-donor') {
+        switchAdminTab('addDonor');
+      }
+    });
+  });
+  document.getElementById('tabAddHasHealth')?.addEventListener('change', (e) => {
+    const box = document.getElementById('tabHealthDetailsBox');
+    if (box) box.style.display = e.target.value === '1' ? 'block' : 'none';
+  });
+  document.getElementById('tabAddHasMedicine')?.addEventListener('change', (e) => {
+    const box = document.getElementById('tabMedicineDetailsBox');
+    if (box) box.style.display = e.target.value === '1' ? 'block' : 'none';
+  });
+  document.getElementById('logSearchInput')?.addEventListener('input', () => loadAuditLogs(1));
+  document.getElementById('btnSearchLogs')?.addEventListener('click', () => loadAuditLogs(1));
   document.querySelectorAll('.btn-back-directory').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
@@ -210,8 +241,8 @@ async function loadAuditLogs(page = 1) {
             Showing Log Page <strong>${curPage}</strong> of <strong>${totPages}</strong> (${data.totalCount} Total System Events)
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <button type="button" data-page="${prevPage}" onclick="window.loadAuditLogs(${prevPage})" class="btn btn-sm btn-outline-red" ${prevDisabled}>&larr; Previous</button>
-            <button type="button" data-page="${nextPage}" onclick="window.loadAuditLogs(${nextPage})" class="btn btn-sm btn-outline-red" ${nextDisabled}>Next &rarr;</button>
+            <button type="button" data-page="${prevPage}" class="btn btn-sm btn-outline-red" ${prevDisabled}>&larr; Previous</button>
+            <button type="button" data-page="${nextPage}" class="btn btn-sm btn-outline-red" ${nextDisabled}>Next &rarr;</button>
           </div>
         `;
       }
@@ -579,10 +610,10 @@ function renderDonorsTable(donors) {
       <td><a href="tel:${d.contact_number || ''}"><i class="fas fa-phone me-1"></i> ${d.contact_number || ''}</a></td>
       <td>${eligibility.badgeHtml}</td>
       <td>
-        <div style="display:flex; gap:6px; flex-wrap:nowrap; align-items:center;">
-          <button type="button" data-action="view" data-id="${d.id}" onclick="window.viewDonorDetails(${d.id})" class="btn btn-sm btn-outline-red" style="padding:0.35rem 0.75rem; white-space:nowrap;" title="View Full Profile"><i class="fas fa-eye me-1"></i> View</button>
-          <button type="button" data-action="edit" data-id="${d.id}" onclick="window.editDonorRecord(${d.id})" class="btn btn-sm btn-secondary" style="padding:0.35rem 0.75rem; white-space:nowrap;" title="Edit Donor"><i class="fas fa-edit me-1"></i> Edit</button>
-          <button type="button" data-action="delete" data-id="${d.id}" data-name="${escapeJsString(d.name)}" onclick="window.confirmDeleteDonor(${d.id}, '${escapeJsString(d.name)}')" class="btn btn-sm btn-danger" style="padding:0.35rem 0.75rem; white-space:nowrap;" title="Delete Donor"><i class="fas fa-trash me-1"></i> Delete</button>
+        <div style="display:flex; gap:6px; flex-nowrap:nowrap; align-items:center;">
+          <button type="button" data-action="view" data-id="${d.id}" class="btn btn-sm btn-outline-red" style="padding:0.35rem 0.75rem; white-space:nowrap;" title="View Full Profile"><i class="fas fa-eye me-1"></i> View</button>
+          <button type="button" data-action="edit" data-id="${d.id}" class="btn btn-sm btn-secondary" style="padding:0.35rem 0.75rem; white-space:nowrap;" title="Edit Donor"><i class="fas fa-edit me-1"></i> Edit</button>
+          <button type="button" data-action="delete" data-id="${d.id}" data-name="${escapeJsString(d.name)}" class="btn btn-sm btn-danger" style="padding:0.35rem 0.75rem; white-space:nowrap;" title="Delete Donor"><i class="fas fa-trash me-1"></i> Delete</button>
         </div>
       </td>
     </tr>
@@ -617,7 +648,7 @@ function renderPagination(page, totalPages, totalCount) {
   }
 
   if (startP > 1) {
-    pageButtonsHtml += `<button type="button" data-page="1" onclick="window.loadDonors(1)" class="btn btn-sm btn-outline-red">1</button>`;
+    pageButtonsHtml += `<button type="button" data-page="1" class="btn btn-sm btn-outline-red">1</button>`;
     if (startP > 2) pageButtonsHtml += `<span style="align-self:center; color:var(--text-muted); font-size:0.85rem;">...</span>`;
   }
 
@@ -625,12 +656,12 @@ function renderPagination(page, totalPages, totalCount) {
     const isCurrent = i === curPage;
     const btnStyle = isCurrent ? 'background:var(--cb-pill); color:var(--cb-on-pill); box-shadow:none;' : '';
     const btnClass = isCurrent ? 'btn btn-sm' : 'btn btn-sm btn-outline-red';
-    pageButtonsHtml += `<button type="button" data-page="${i}" onclick="window.loadDonors(${i})" class="${btnClass}" style="${btnStyle}">${i}</button>`;
+    pageButtonsHtml += `<button type="button" data-page="${i}" class="${btnClass}" style="${btnStyle}">${i}</button>`;
   }
 
   if (endP < totPages) {
     if (endP < totPages - 1) pageButtonsHtml += `<span style="align-self:center; color:var(--text-muted); font-size:0.85rem;">...</span>`;
-    pageButtonsHtml += `<button type="button" data-page="${totPages}" onclick="window.loadDonors(${totPages})" class="btn btn-sm btn-outline-red">${totPages}</button>`;
+    pageButtonsHtml += `<button type="button" data-page="${totPages}" class="btn btn-sm btn-outline-red">${totPages}</button>`;
   }
 
   paginationEl.innerHTML = `
@@ -638,9 +669,9 @@ function renderPagination(page, totalPages, totalCount) {
       Showing Page <strong>${curPage}</strong> of <strong>${totPages}</strong> (${totCount} Total Registered Donors)
     </div>
     <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-      <button type="button" data-page="${prevPage}" onclick="window.loadDonors(${prevPage})" class="btn btn-sm btn-outline-red" ${prevDisabled}>&larr; Previous</button>
+      <button type="button" data-page="${prevPage}" class="btn btn-sm btn-outline-red" ${prevDisabled}>&larr; Previous</button>
       ${pageButtonsHtml}
-      <button type="button" data-page="${nextPage}" onclick="window.loadDonors(${nextPage})" class="btn btn-sm btn-outline-red" ${nextDisabled}>Next &rarr;</button>
+      <button type="button" data-page="${nextPage}" class="btn btn-sm btn-outline-red" ${nextDisabled}>Next &rarr;</button>
     </div>
   `;
 }
@@ -709,7 +740,7 @@ function openAddDonorModal() {
   showModal({
     title: '➕ Add New Donor Record',
     body: `
-      <form id="adminAddForm" onsubmit="event.preventDefault();" style="display:flex; flex-direction:column; gap:12px; max-height:70vh; overflow-y:auto; padding-right:6px;">
+      <form id="adminAddForm" style="display:flex; flex-direction:column; gap:12px; max-height:70vh; overflow-y:auto; padding-right:6px;">
         <div class="form-group">
           <label class="form-label">Full Name <span style="color:var(--primary-red);">*</span></label>
           <input type="text" id="addName" class="form-control" placeholder="Enter your Name" required>
@@ -781,7 +812,7 @@ function openAddDonorModal() {
 
         <div class="form-group">
           <label class="form-label">Regular Health Problem?</label>
-          <select id="addHasHealth" class="form-select" onchange="document.getElementById('addHealthDetailsBox').style.display = this.value === '1' ? 'block' : 'none'">
+          <select id="addHasHealth" class="form-select">
             <option value="0">No</option>
             <option value="1">Yes</option>
           </select>
@@ -792,7 +823,7 @@ function openAddDonorModal() {
 
         <div class="form-group">
           <label class="form-label">Taking Regular Medicine?</label>
-          <select id="addHasMedicine" class="form-select" onchange="document.getElementById('addMedicineDetailsBox').style.display = this.value === '1' ? 'block' : 'none'">
+          <select id="addHasMedicine" class="form-select">
             <option value="0">No</option>
             <option value="1">Yes</option>
           </select>
@@ -932,6 +963,16 @@ function openAddDonorModal() {
       },
       { text: 'Cancel', class: 'btn-secondary', onClick: (close) => close() }
     ]
+  });
+
+  document.getElementById('adminAddForm')?.addEventListener('submit', (e) => e.preventDefault());
+  document.getElementById('addHasHealth')?.addEventListener('change', (e) => {
+    const box = document.getElementById('addHealthDetailsBox');
+    if (box) box.style.display = e.target.value === '1' ? 'block' : 'none';
+  });
+  document.getElementById('addHasMedicine')?.addEventListener('change', (e) => {
+    const box = document.getElementById('addMedicineDetailsBox');
+    if (box) box.style.display = e.target.value === '1' ? 'block' : 'none';
   });
 }
 
