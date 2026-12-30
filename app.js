@@ -61,6 +61,7 @@ app.get('/api/csrf-token', csrfTokenHandler);
 app.use('/api/', requireCsrf);
 
 // Mount API Routes
+app.get('/api/public/contacts', require('./controllers/adminController').getPublicContacts);
 app.use('/api/donors', donorRoutes);
 app.use('/api/admin', adminRoutes);
 

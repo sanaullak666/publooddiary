@@ -177,6 +177,7 @@ async function setupTablesMySQL() {
       \`password\` VARCHAR(255) NOT NULL,
       \`email\` VARCHAR(100) NOT NULL UNIQUE,
       \`name\` VARCHAR(100) NOT NULL,
+      \`mobile_number\` VARCHAR(15) NULL,
       \`role\` VARCHAR(30) NOT NULL DEFAULT 'super_admin',
       \`reset_token_hash\` VARCHAR(128) NULL,
       \`reset_token_expires_at\` DATETIME NULL,
@@ -300,6 +301,7 @@ async function setupTablesMySQL() {
   await addMySqlColumnIfMissing('donors', 'deleted_at', 'TIMESTAMP NULL DEFAULT NULL');
   await addMySqlColumnIfMissing('admins', 'reset_token_hash', 'VARCHAR(128) NULL');
   await addMySqlColumnIfMissing('admins', 'reset_token_expires_at', 'DATETIME NULL');
+  await addMySqlColumnIfMissing('admins', 'mobile_number', 'VARCHAR(15) NULL');
 }
 
 async function setupTablesSQLite() {
@@ -310,6 +312,7 @@ async function setupTablesSQLite() {
       password TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
+      mobile_number TEXT NULL,
       role TEXT NOT NULL DEFAULT 'super_admin',
       reset_token_hash TEXT NULL,
       reset_token_expires_at TEXT NULL,
@@ -420,6 +423,7 @@ async function setupTablesSQLite() {
   await addSqliteColumnIfMissing('donors', 'deleted_at', 'DATETIME NULL');
   await addSqliteColumnIfMissing('admins', 'reset_token_hash', 'TEXT NULL');
   await addSqliteColumnIfMissing('admins', 'reset_token_expires_at', 'TEXT NULL');
+  await addSqliteColumnIfMissing('admins', 'mobile_number', 'TEXT NULL');
 }
 
 async function seedDefaultAdmin() {

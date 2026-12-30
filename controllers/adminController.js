@@ -649,12 +649,17 @@ const AdminController = {
 
   async createUser(req, res) {
     try {
-      const { username, password, email, name, role } = req.body || {};
+      const { username, password, email, name, mobile_number, role } = req.body || {};
       const actor = req.session?.admin?.username || 'admin';
       const clientIp = req.ip || req.socket.remoteAddress;
 
       if (!username || !email || !name || !password) {
         return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Username, name, email, and password are required.' });
+      }
+      const rawPhone = String(mobile_number || '').trim();
+      const cleanPhone = rawPhone ? rawPhone.replace(/[\s\-()]/g, '').replace(/^\+91/, '').replace(/^91(?=\d{10}$)/, '') : null;
+      if (cleanPhone && !/^[6-9]\d{9}$/.test(cleanPhone)) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter a valid 10-digit Indian mobile number starting with 6–9.' });
       }
       const pwErr = validateStrongPassword(password);
       if (pwErr) {
@@ -672,6 +677,7 @@ const AdminController = {
         password: hashedPassword,
         email,
         name,
+        mobile_number: cleanPhone,
         role: normalizeRole(role)
       });
 
@@ -712,7 +718,7 @@ const AdminController = {
   async updateUser(req, res) {
     try {
       const { id } = req.params;
-      const { username, name, email, role, password } = req.body || {};
+      const { username, name, email, mobile_number, role, password } = req.body || {};
       const actor = req.session?.admin?.username || 'admin';
       const clientIp = req.ip || req.socket.remoteAddress;
 
@@ -724,11 +730,16 @@ const AdminController = {
       const cleanUsername = String(username || '').trim();
       const cleanName = String(name || '').trim();
       const cleanEmail = String(email || '').trim().toLowerCase();
+      const rawPhone = String(mobile_number || '').trim();
+      const cleanPhone = rawPhone ? rawPhone.replace(/[\s\-()]/g, '').replace(/^\+91/, '').replace(/^91(?=\d{10}$)/, '') : null;
       if (!cleanUsername || !cleanName || !cleanEmail) {
         return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Username, name, and email are required.' });
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter a valid email address.' });
+      }
+      if (cleanPhone && !/^[6-9]\d{9}$/.test(cleanPhone)) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter a valid 10-digit Indian mobile number starting with 6–9.' });
       }
 
       const isSelf = Number(id) === Number(req.session?.admin?.id);
@@ -750,6 +761,7 @@ const AdminController = {
         username: cleanUsername,
         name: cleanName,
         email: cleanEmail,
+        mobile_number: cleanPhone,
         role: isSelf ? target.role : normalized
       });
 
@@ -805,6 +817,16 @@ const AdminController = {
     } catch (err) {
       console.error('[AdminController.deleteUser] Error:', err);
       return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Failed to delete team member.' });
+    }
+  },
+
+  async getPublicContacts(req, res) {
+    try {
+      const contacts = await AdminModel.getPublicContactNumbers();
+      return res.json({ success: true, contacts });
+    } catch (err) {
+      console.error('[AdminController.getPublicContacts] Error:', err);
+      return res.status(500).json({ success: false, contacts: [] });
     }
   },
 

@@ -145,7 +145,7 @@
         <p>To request blood donor contact details during medical emergencies or for any support, reach the Admins directly via Call or WhatsApp:</p>
       </div>
 
-      <div class="admin-lines">
+      <div class="admin-lines" id="homepageAdminLines">
         <div class="admin-line">
           <h3><i class="fab fa-whatsapp"></i> Admin Line 1</h3>
           <p class="admin-number">+91 9188382205</p>
@@ -185,5 +185,32 @@
   <script src="/js/corbel-ui.js?v=4.1.0"></script>
   <script src="/js/main.js?v=4.1.0"></script>
   <script src="/js/ui-controls.js?v=4.1.0"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const container = document.getElementById('homepageAdminLines');
+      if (!container) return;
+      try {
+        const res = await fetch('/api/public/contacts', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.success || !Array.isArray(data.contacts)) return;
+        data.contacts.forEach((num, idx) => {
+          const clean = String(num).replace(/\D/g, '');
+          if (!/^[6-9]\d{9}$/.test(clean)) return;
+          const card = document.createElement('div');
+          card.className = 'admin-line';
+          card.innerHTML = `
+            <h3><i class="fab fa-whatsapp"></i> Admin Line ${idx + 3}</h3>
+            <p class="admin-number">+91 ${clean}</p>
+            <div class="admin-line-actions">
+              <a href="tel:${clean}" class="btn btn-sm btn-outline-red"><i class="fas fa-phone"></i> Call</a>
+              <a href="https://wa.me/91${clean}?text=Hello%20Admin,%20I%20need%20blood%20donor%20assistance." target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-wa"><i class="fab fa-whatsapp"></i> WhatsApp</a>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      } catch (e) { /* keep fixed lines */ }
+    });
+  </script>
 </body>
 </html>

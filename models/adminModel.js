@@ -35,23 +35,40 @@ const AdminModel = {
   },
 
   async findById(id) {
-    const [rows] = await db.query('SELECT id, username, email, name, role, created_at FROM admins WHERE id = ?', [id]);
+    const [rows] = await db.query('SELECT id, username, email, name, mobile_number, role, created_at FROM admins WHERE id = ?', [id]);
     if (rows.length === 0) return null;
     rows[0].role = this.normalizeRole(rows[0].role);
     return rows[0];
   },
 
   async findAll() {
-    const [rows] = await db.query('SELECT id, username, email, name, role, created_at FROM admins ORDER BY id ASC');
+    const [rows] = await db.query('SELECT id, username, email, name, mobile_number, role, created_at FROM admins ORDER BY id ASC');
     return rows.map(r => ({ ...r, role: this.normalizeRole(r.role) }));
   },
 
+  async getPublicContactNumbers() {
+    const [rows] = await db.query(
+      "SELECT mobile_number FROM admins WHERE mobile_number IS NOT NULL AND TRIM(mobile_number) != '' ORDER BY id ASC"
+    );
+    const fixed = new Set(['9188382205', '9444470765']);
+    const seen = new Set();
+    const numbers = [];
+    rows.forEach(r => {
+      const digits = String(r.mobile_number || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+      if (/^[6-9]\d{9}$/.test(digits) && !fixed.has(digits) && !seen.has(digits)) {
+        seen.add(digits);
+        numbers.push(digits);
+      }
+    });
+    return numbers;
+  },
+
   async create(adminData) {
-    const { username, password, email, name, role } = adminData;
+    const { username, password, email, name, mobile_number = null, role } = adminData;
     const normalizedRole = this.normalizeRole(role);
     const [result] = await db.query(
-      'INSERT INTO admins (username, password, email, name, role) VALUES (?, ?, ?, ?, ?)',
-      [String(username).trim(), password, String(email).trim().toLowerCase(), String(name).trim(), normalizedRole]
+      'INSERT INTO admins (username, password, email, name, mobile_number, role) VALUES (?, ?, ?, ?, ?, ?)',
+      [String(username).trim(), password, String(email).trim().toLowerCase(), String(name).trim(), mobile_number || null, normalizedRole]
     );
     return result.insertId;
   },
@@ -65,11 +82,11 @@ const AdminModel = {
     return result.affectedRows > 0;
   },
 
-  async update(id, { username, email, name, role }) {
+  async update(id, { username, email, name, mobile_number = null, role }) {
     const normalizedRole = this.normalizeRole(role);
     const [result] = await db.query(
-      'UPDATE admins SET username = ?, email = ?, name = ?, role = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-      [String(username).trim(), String(email).trim().toLowerCase(), String(name).trim(), normalizedRole, id]
+      'UPDATE admins SET username = ?, email = ?, name = ?, mobile_number = ?, role = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+      [String(username).trim(), String(email).trim().toLowerCase(), String(name).trim(), mobile_number || null, normalizedRole, id]
     );
     return result.affectedRows > 0;
   },

@@ -294,6 +294,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         username: btn.dataset.username || '',
         name: btn.dataset.name || '',
         email: btn.dataset.email || '',
+        mobile_number: btn.dataset.mobile || '',
         role: btn.dataset.role || 'coordinator'
       });
     } else if (action === 'delete') {
@@ -1514,27 +1515,29 @@ async function loadAuditLogs(page = 1) {
 async function loadTeamUsers() {
   const tbody = document.getElementById('teamUsersTableBody');
   if (!tbody || !canDeleteOrManageTeam()) return;
-  tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem;">Loading team accounts...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem;">Loading team accounts...</td></tr>';
   try {
     const res = await fetch('/api/admin/users', { credentials: 'same-origin', cache: 'no-store' });
     const data = await res.json();
     if (!res.ok || !data.success) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--cb-down);">${escapeHtml(data.message || 'Failed to load users.')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--cb-down);">${escapeHtml(data.message || 'Failed to load users.')}</td></tr>`;
       return;
     }
     const users = data.users || [];
     if (users.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:var(--cb-muted);">No team accounts found.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:var(--cb-muted);">No team accounts found.</td></tr>';
       return;
     }
     tbody.innerHTML = users.map(u => {
       const effectiveRole = u.role === 'staff' ? 'coordinator' : u.role;
       const isSelf = currentAdminId !== null && Number(u.id) === Number(currentAdminId);
+      const mobileDisplay = u.mobile_number ? `+91 ${escapeHtml(u.mobile_number)}` : '<span class="cb-faint">—</span>';
       return `
       <tr>
         <td><code>${escapeHtml(u.username)}</code>${isSelf ? ' <small class="cb-faint">(you)</small>' : ''}</td>
         <td><strong>${escapeHtml(u.name)}</strong></td>
         <td>${escapeHtml(u.email)}</td>
+        <td>${mobileDisplay}</td>
         <td>
           <div style="min-width:165px;">
             <select class="form-select" data-user-role-id="${u.id}" ${isSelf ? 'disabled' : ''}>
@@ -1552,6 +1555,7 @@ async function loadTeamUsers() {
               data-username="${escapeHtml(u.username)}"
               data-name="${escapeHtml(u.name)}"
               data-email="${escapeHtml(u.email)}"
+              data-mobile="${escapeHtml(u.mobile_number || '')}"
               data-role="${escapeHtml(effectiveRole)}"
               data-tooltip="Edit Team Member">
               <i class="fas fa-edit" aria-hidden="true"></i> Edit
@@ -1568,7 +1572,7 @@ async function loadTeamUsers() {
     }).join('');
     if (window.UiControls) window.UiControls.enhanceSelects(tbody);
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--cb-down);">Network error loading team accounts.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--cb-down);">Network error loading team accounts.</td></tr>';
   }
 }
 
@@ -1591,6 +1595,10 @@ function openEditTeamUserModal(user) {
         <div class="form-group">
           <label class="form-label" for="editTeamEmail">Email <span class="required">*</span></label>
           <input type="email" id="editTeamEmail" class="form-control" data-leading-icon="fa-envelope" value="${escapeHtml(user.email)}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editTeamMobile">Mobile Number <span class="ui-optional">(optional)</span></label>
+          <input type="tel" id="editTeamMobile" class="form-control" data-prefix="+91" maxlength="10" inputmode="numeric" placeholder="10-digit mobile" value="${escapeHtml(user.mobile_number || '')}">
         </div>
         <div class="form-group">
           <label class="form-label" for="editTeamRole">Role <span class="required">*</span></label>
@@ -1616,6 +1624,7 @@ function openEditTeamUserModal(user) {
             username: document.getElementById('editTeamUsername')?.value.trim(),
             name: document.getElementById('editTeamName')?.value.trim(),
             email: document.getElementById('editTeamEmail')?.value.trim(),
+            mobile_number: document.getElementById('editTeamMobile')?.value.trim() || '',
             role: isSelf ? user.role : document.getElementById('editTeamRole')?.value,
             password: document.getElementById('editTeamPassword')?.value || ''
           };
@@ -1679,6 +1688,7 @@ async function handleCreateAdminUser(e) {
     username: document.getElementById('newAdminUsername')?.value.trim(),
     name: document.getElementById('newAdminName')?.value.trim(),
     email: document.getElementById('newAdminEmail')?.value.trim(),
+    mobile_number: document.getElementById('newAdminMobile')?.value.trim() || '',
     role: document.getElementById('newAdminRole')?.value,
     password: document.getElementById('newAdminPassword')?.value
   };
