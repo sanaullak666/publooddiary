@@ -677,6 +677,7 @@ html:not([data-palette])[data-theme="dark"] .cb-ocean {
   flex-shrink: 0;
 }
 
+.header-logo-pbd,
 .header-logo-nss,
 .header-logo-pu,
 .header-logo-40 {
@@ -686,6 +687,14 @@ html:not([data-palette])[data-theme="dark"] .cb-ocean {
   display: block;
 }
 
+.header-logo-pbd {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  padding: 1px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
 .header-logo-nss { border-radius: 50%; width: 32px; height: 32px; }
 .header-logo-40 { border-radius: 7px; }
 .header-logo-pu {
@@ -1331,10 +1340,11 @@ html:not([data-palette])[data-theme="dark"] .whatsapp-box {
 
 .login-logos {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .login-logos img {
@@ -1345,6 +1355,43 @@ html:not([data-palette])[data-theme="dark"] .whatsapp-box {
 
 .login-logos .logo-round { border-radius: 50%; width: 44px; height: 44px; }
 .login-logos .logo-soft { border-radius: 10px; }
+.login-logos .login-logo-pbd {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #fff;
+  padding: 2px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.logo-10years-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-radius: 12px;
+  padding: 5px 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.logo-10years-badge img {
+  height: 52px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+}
+.hero-10years-badge img { height: 68px; }
+.login-10years-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.login-10years-wrap .logo-10years-badge img { height: 48px; }
+.footer-10years-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0;
+}
+.footer-10years-wrap .logo-10years-badge img { height: 54px; }
 
 .login-card form {
   display: grid;
@@ -1391,19 +1438,21 @@ body.page-admin {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
+  background: #fff;
   display: grid;
   place-items: center;
   color: var(--cb-on-dock);
   overflow: hidden;
   margin-bottom: 6px;
   flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .cb-dock-logo img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 2px;
 }
 
 .cb-dock-group {
@@ -2188,6 +2237,8 @@ body.page-admin {
 
 .footer-logos {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 10px;
   margin-bottom: 4px;
@@ -2197,6 +2248,16 @@ body.page-admin {
   height: 28px;
   width: auto;
   object-fit: contain;
+}
+
+.footer-logo-pbd {
+  height: 36px;
+  width: 36px;
+  border-radius: 50%;
+  background: #fff;
+  padding: 1px;
+  object-fit: contain;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .footer-brand {
