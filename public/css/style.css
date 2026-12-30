@@ -680,7 +680,7 @@ html:not([data-palette])[data-theme="dark"] .cb-ocean {
 .header-logo-pbd,
 .header-logo-nss,
 .header-logo-pu,
-.header-logo-40 {
+.header-logo-10 {
   height: 32px;
   width: auto;
   object-fit: contain;
@@ -696,11 +696,20 @@ html:not([data-palette])[data-theme="dark"] .cb-ocean {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
 .header-logo-nss { border-radius: 50%; width: 32px; height: 32px; }
-.header-logo-40 { border-radius: 7px; }
-.header-logo-pu {
+.header-logo-10 {
   background: #fff;
   border-radius: 7px;
+  padding: 2px 4px;
+  height: 32px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.header-logo-pu {
+  width: 32px;
+  height: 32px;
+  background: #fff;
+  border-radius: 50%;
   padding: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .brand-text {
@@ -1353,7 +1362,14 @@ html:not([data-palette])[data-theme="dark"] .whatsapp-box {
   object-fit: contain;
 }
 
-.login-logos .logo-round { border-radius: 50%; width: 44px; height: 44px; }
+.login-logos .logo-round {
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  background: #fff;
+  padding: 2px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
 .login-logos .logo-soft { border-radius: 10px; }
 .login-logos .login-logo-pbd {
   width: 68px;
@@ -2248,6 +2264,16 @@ body.page-admin {
   height: 28px;
   width: auto;
   object-fit: contain;
+}
+
+.footer-logo-pu {
+  height: 32px;
+  width: 32px;
+  border-radius: 50%;
+  background: #fff;
+  padding: 2px;
+  object-fit: contain;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .footer-logo-pbd {
