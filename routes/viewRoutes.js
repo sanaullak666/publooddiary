@@ -26,7 +26,7 @@ async function loadExtraContactNumbers() {
   try {
     const contacts = await Promise.race([
       AdminModel.getPublicContactNumbers(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), 3000))
+      new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), 5000))
     ]);
     return (Array.isArray(contacts) ? contacts : [])
       .map(n => String(n).replace(/\D/g, ''))
@@ -43,7 +43,7 @@ router.get('/', async (req, res) => {
 
   const contacts = await loadExtraContactNumbers();
   const extraLinesHtml = contacts.map((clean, idx) => `
-        <div class="admin-line">
+        <div class="admin-line" data-extra-line="${clean}">
           <h3><i class="fab fa-whatsapp"></i> Admin Line ${idx + 3}</h3>
           <p class="admin-number">+91 ${clean}</p>
           <div class="admin-line-actions">
@@ -52,6 +52,7 @@ router.get('/', async (req, res) => {
           </div>
         </div>`).join('');
 
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   try {
     const rawHtml = fs.readFileSync(viewPath, 'utf8');
     const html = rawHtml.replace('<!-- EXTRA_ADMIN_LINES -->', extraLinesHtml);
@@ -75,10 +76,11 @@ router.get('/search', async (req, res) => {
 
   const contacts = await loadExtraContactNumbers();
   const extraWaHtml = contacts.map((clean, idx) => `
-          <a id="btnWaAdmin${idx + 3}" data-wa-phone="${clean}" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-wa-alt disabled" style="opacity:0.5; pointer-events:none;">
+          <a id="btnWaAdmin${idx + 3}" data-extra-wa="${clean}" data-wa-phone="${clean}" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-wa-alt disabled" style="opacity:0.5; pointer-events:none;">
             <i class="fab fa-whatsapp"></i> Send to Admin ${idx + 3} (${clean})
           </a>`).join('');
 
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   try {
     const rawHtml = fs.readFileSync(viewPath, 'utf8');
     const html = rawHtml.replace('<!-- EXTRA_WA_BUTTONS -->', extraWaHtml);
