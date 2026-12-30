@@ -440,6 +440,7 @@ async function setupTablesSQLite() {
 async function seedDefaultAdmin() {
   try {
     await rawQuery("UPDATE admins SET role = 'coordinator' WHERE LOWER(role) = 'staff'");
+    await rawQuery("UPDATE donors SET approval_status = 'approved' WHERE approval_status = 'pending'");
     const [rows] = await rawQuery('SELECT id FROM admins LIMIT 1');
     if (!rows || rows.length === 0) {
       const username = process.env.DEFAULT_ADMIN_USERNAME || 'admin';

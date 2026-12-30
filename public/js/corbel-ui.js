@@ -374,7 +374,7 @@
 
       const waitingMeta = document.getElementById('kpiNewMeta');
       if (waitingMeta) {
-        waitingMeta.textContent = `${s.waitingNow} in recovery · ${s.pendingCount} pending`;
+        waitingMeta.textContent = `${s.waitingNow} in recovery`;
       }
 
       const eligRingPct = document.getElementById('kpiEligRingPct');

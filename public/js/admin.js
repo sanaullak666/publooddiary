@@ -184,34 +184,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (cb.checked) selectedDonorIds.add(id);
         else selectedDonorIds.delete(id);
         updateBulkBar();
-        return;
-      }
-      const sw = e.target.closest('.row-active-switch');
-      if (sw) {
-        const id = sw.dataset.id;
-        const nextActive = sw.checked ? 1 : 0;
-        sw.disabled = true;
-        try {
-          const r = await apiFetch(`/api/admin/donors/${id}/status`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ is_active: nextActive })
-          });
-          const resp = await r.json();
-          if (r.ok && resp.success) {
-            showToast(`Donor ${nextActive ? 'activated' : 'deactivated'}.`, 'success');
-            loadDonors(currentPage);
-            window.refreshAdminOverview?.();
-          } else {
-            sw.checked = !sw.checked;
-            showToast(resp.message || 'Status update failed.', 'error');
-          }
-        } catch (err) {
-          sw.checked = !sw.checked;
-          showToast('Network error updating donor status.', 'error');
-        } finally {
-          sw.disabled = false;
-        }
       }
     });
 
@@ -684,16 +656,7 @@ function renderDonorsTable(donors) {
         <td>${escapeHtml(d.department)}</td>
         <td>${phoneCell}</td>
         <td>
-          <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
-            ${renderStatusBadges(d)}
-            ${writable ? `
-              <label class="ui-switch" style="min-height:36px;">
-                <input type="checkbox" class="ui-switch-input row-active-switch" data-id="${d.id}" ${d.is_active ? 'checked' : ''} aria-label="Toggle active status for ${escapeHtml(d.name)}">
-                <span class="ui-switch-track" aria-hidden="true"></span>
-                <span style="font-size:12px;" class="cb-muted">${d.is_active ? 'Active' : 'Inactive'}</span>
-              </label>
-            ` : ''}
-          </div>
+          ${renderStatusBadges(d)}
         </td>
         <td>
           <div class="ui-row-menu">

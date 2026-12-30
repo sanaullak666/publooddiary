@@ -29,7 +29,7 @@ const DonorController = {
         });
       }
 
-      const donorId = await DonorModel.create(normalized, { approval_status: 'pending' });
+      const donorId = await DonorModel.create(normalized, { approval_status: 'approved' });
       const eligibility = DonorSchema.getDonationEligibility(normalized.last_donated_date, normalized.gender);
       const registrationCode = `PUBD-${String(donorId).padStart(5, '0')}`;
 

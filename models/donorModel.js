@@ -83,7 +83,7 @@ const DonorModel = {
     return { duplicate: false };
   },
 
-  async create(donorData, { approval_status = 'pending' } = {}) {
+  async create(donorData, { approval_status = 'approved' } = {}) {
     const {
       name,
       date_of_birth,
