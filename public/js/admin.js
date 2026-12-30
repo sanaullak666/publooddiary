@@ -3,6 +3,7 @@
    ==================================================================== */
 
 let currentAdminRole = 'viewer';
+let currentAdminId = null;
 let currentPage = 1;
 let currentTotalPages = 1;
 const selectedDonorIds = new Set();
@@ -281,7 +282,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Team role updates
+  // Team role updates & Edit/Delete actions (Super Admin only)
+  document.getElementById('teamUsersTableBody')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-team-action]');
+    if (!btn || !canDeleteOrManageTeam()) return;
+    const action = btn.dataset.teamAction;
+    const id = Number(btn.dataset.id);
+    if (action === 'edit') {
+      openEditTeamUserModal({
+        id,
+        username: btn.dataset.username || '',
+        name: btn.dataset.name || '',
+        email: btn.dataset.email || '',
+        role: btn.dataset.role || 'coordinator'
+      });
+    } else if (action === 'delete') {
+      confirmDeleteTeamUser(id, btn.dataset.username || '');
+    }
+  });
+
   document.getElementById('teamUsersTableBody')?.addEventListener('change', async (e) => {
     const sel = e.target.closest('select[data-user-role-id]');
     if (!sel) return;
@@ -342,6 +361,7 @@ async function checkAdminSession() {
     }
 
     currentAdminRole = data.admin?.role || 'viewer';
+    currentAdminId = data.admin?.id ?? null;
     const displayName = (data.admin && data.admin.name && data.admin.name !== 'NSS Administrator') ? data.admin.name : 'Admin';
     const nameEl = document.getElementById('adminNameDisplay');
     if (nameEl) nameEl.textContent = displayName;
@@ -1494,38 +1514,163 @@ async function loadAuditLogs(page = 1) {
 async function loadTeamUsers() {
   const tbody = document.getElementById('teamUsersTableBody');
   if (!tbody || !canDeleteOrManageTeam()) return;
-  tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:1.5rem;">Loading team accounts...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem;">Loading team accounts...</td></tr>';
   try {
-    const res = await fetch('/api/admin/users', { credentials: 'same-origin' });
+    const res = await fetch('/api/admin/users', { credentials: 'same-origin', cache: 'no-store' });
     const data = await res.json();
     if (!res.ok || !data.success) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--cb-down);">${escapeHtml(data.message || 'Failed to load users.')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--cb-down);">${escapeHtml(data.message || 'Failed to load users.')}</td></tr>`;
       return;
     }
-    tbody.innerHTML = (data.users || []).map(u => `
+    const users = data.users || [];
+    if (users.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:var(--cb-muted);">No team accounts found.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = users.map(u => {
+      const effectiveRole = u.role === 'staff' ? 'coordinator' : u.role;
+      const isSelf = currentAdminId !== null && Number(u.id) === Number(currentAdminId);
+      return `
       <tr>
-        <td><code>${escapeHtml(u.username)}</code></td>
+        <td><code>${escapeHtml(u.username)}</code>${isSelf ? ' <small class="cb-faint">(you)</small>' : ''}</td>
         <td><strong>${escapeHtml(u.name)}</strong></td>
         <td>${escapeHtml(u.email)}</td>
         <td>
           <div style="min-width:165px;">
-            <select class="form-select" data-user-role-id="${u.id}">
+            <select class="form-select" data-user-role-id="${u.id}" ${isSelf ? 'disabled' : ''}>
               ${[
                 { value: 'super_admin', label: 'Super Admin' },
                 { value: 'coordinator', label: 'Coordinator' }
-              ].map(r => {
-                const effectiveRole = u.role === 'staff' ? 'coordinator' : u.role;
-                return `<option value="${r.value}" ${effectiveRole === r.value ? 'selected' : ''}>${r.label}</option>`;
-              }).join('')}
+              ].map(r => `<option value="${r.value}" ${effectiveRole === r.value ? 'selected' : ''}>${r.label}</option>`).join('')}
             </select>
           </div>
         </td>
-      </tr>
-    `).join('');
+        <td>
+          <div style="display:flex; gap:6px; flex-wrap:nowrap; align-items:center;">
+            <button type="button" class="btn btn-sm btn-secondary" data-team-action="edit"
+              data-id="${u.id}"
+              data-username="${escapeHtml(u.username)}"
+              data-name="${escapeHtml(u.name)}"
+              data-email="${escapeHtml(u.email)}"
+              data-role="${escapeHtml(effectiveRole)}"
+              data-tooltip="Edit Team Member">
+              <i class="fas fa-edit" aria-hidden="true"></i> Edit
+            </button>
+            <button type="button" class="btn btn-sm btn-danger" data-team-action="delete"
+              data-id="${u.id}"
+              data-username="${escapeHtml(u.username)}"
+              ${isSelf ? 'disabled data-tooltip="Cannot delete your own account"' : 'data-tooltip="Delete Team Member"'}>
+              <i class="fas fa-trash" aria-hidden="true"></i> Delete
+            </button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
     if (window.UiControls) window.UiControls.enhanceSelects(tbody);
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--cb-down);">Network error loading team accounts.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--cb-down);">Network error loading team accounts.</td></tr>';
   }
+}
+
+function openEditTeamUserModal(user) {
+  const isSelf = currentAdminId !== null && Number(user.id) === Number(currentAdminId);
+  showModal({
+    title: `Edit Team Member — ${user.username}`,
+    centered: true,
+    body: `
+      <form id="editTeamUserForm" novalidate style="display:flex; flex-direction:column; gap:14px;">
+        <div id="editTeamErr" class="ui-alert ui-alert-error" role="alert" style="display:none;"></div>
+        <div class="form-group">
+          <label class="form-label" for="editTeamUsername">Username <span class="required">*</span></label>
+          <input type="text" id="editTeamUsername" class="form-control" data-leading-icon="fa-user" value="${escapeHtml(user.username)}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editTeamName">Display Name <span class="required">*</span></label>
+          <input type="text" id="editTeamName" class="form-control" data-leading-icon="fa-id-badge" value="${escapeHtml(user.name)}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editTeamEmail">Email <span class="required">*</span></label>
+          <input type="email" id="editTeamEmail" class="form-control" data-leading-icon="fa-envelope" value="${escapeHtml(user.email)}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editTeamRole">Role <span class="required">*</span></label>
+          <select id="editTeamRole" class="form-select" data-ui-segmented="true" ${isSelf ? 'disabled' : ''}>
+            <option value="coordinator" ${user.role === 'coordinator' ? 'selected' : ''}>Coordinator</option>
+            <option value="super_admin" ${user.role === 'super_admin' ? 'selected' : ''}>Super Admin</option>
+          </select>
+          ${isSelf ? '<span class="form-hint">You cannot change your own role.</span>' : ''}
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editTeamPassword">New Password <span class="ui-optional">(optional)</span></label>
+          <input type="password" id="editTeamPassword" class="form-control" data-leading-icon="fa-lock" data-password-meter="true" placeholder="Leave blank to keep current password" autocomplete="new-password">
+        </div>
+      </form>
+    `,
+    footerButtons: [
+      {
+        text: '<i class="fas fa-save me-1"></i> Save Changes',
+        class: 'btn-soft-red',
+        onClick: async (close, btn) => {
+          const errEl = document.getElementById('editTeamErr');
+          const payload = {
+            username: document.getElementById('editTeamUsername')?.value.trim(),
+            name: document.getElementById('editTeamName')?.value.trim(),
+            email: document.getElementById('editTeamEmail')?.value.trim(),
+            role: isSelf ? user.role : document.getElementById('editTeamRole')?.value,
+            password: document.getElementById('editTeamPassword')?.value || ''
+          };
+          if (errEl) errEl.style.display = 'none';
+          if (window.UiControls && btn) window.UiControls.setButtonLoading(btn, true, 'Saving...');
+          try {
+            const res = await apiFetch(`/api/admin/users/${user.id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+              showToast(data.message || 'Team member updated.', 'success');
+              close();
+              loadTeamUsers();
+              if (isSelf) {
+                const nameEl = document.getElementById('adminNameDisplay');
+                if (nameEl && payload.name) nameEl.textContent = payload.name;
+              }
+            } else {
+              if (errEl) {
+                errEl.style.display = 'flex';
+                errEl.innerHTML = `<i class="fas fa-exclamation-circle" aria-hidden="true"></i><div>${escapeHtml(data.message || 'Failed to update team member.')}</div>`;
+              }
+              showToast(data.message || 'Failed to update team member.', 'error');
+            }
+          } catch (err) {
+            showToast('Network error updating team member.', 'error');
+          } finally {
+            if (window.UiControls && btn) window.UiControls.setButtonLoading(btn, false);
+          }
+        }
+      },
+      { text: 'Cancel', class: 'btn-secondary', onClick: (close) => close() }
+    ]
+  });
+}
+
+function confirmDeleteTeamUser(id, username) {
+  confirmModal({
+    title: 'Delete Team Member',
+    danger: true,
+    message: `Are you sure you want to permanently remove <strong>${escapeHtml(username)}</strong> from Team &amp; Roles? They will immediately lose dashboard access.`,
+    confirmText: '<i class="fas fa-trash me-1"></i> Yes, Delete Account',
+    onConfirm: async () => {
+      const res = await apiFetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to delete team member.');
+      }
+      showToast(data.message || 'Team member deleted.', 'success');
+      loadTeamUsers();
+    }
+  });
 }
 
 async function handleCreateAdminUser(e) {

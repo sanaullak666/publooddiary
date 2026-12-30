@@ -65,6 +65,20 @@ const AdminModel = {
     return result.affectedRows > 0;
   },
 
+  async update(id, { username, email, name, role }) {
+    const normalizedRole = this.normalizeRole(role);
+    const [result] = await db.query(
+      'UPDATE admins SET username = ?, email = ?, name = ?, role = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+      [String(username).trim(), String(email).trim().toLowerCase(), String(name).trim(), normalizedRole, id]
+    );
+    return result.affectedRows > 0;
+  },
+
+  async deleteById(id) {
+    const [result] = await db.query('DELETE FROM admins WHERE id = ?', [id]);
+    return result.affectedRows > 0;
+  },
+
   async setResetToken(id, tokenHash, expiresAtIso) {
     const [result] = await db.query(
       'UPDATE admins SET reset_token_hash = ?, reset_token_expires_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',

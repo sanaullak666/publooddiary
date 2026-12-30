@@ -29,6 +29,8 @@ router.get('/export', requireAdmin, requireRole('super_admin', 'coordinator'), A
 router.delete('/donors/:id', requireAdmin, requireRole('super_admin'), AdminController.deleteDonor);
 router.get('/users', requireAdmin, requireRole('super_admin'), AdminController.listUsers);
 router.post('/users', requireAdmin, requireRole('super_admin'), AdminController.createUser);
+router.put('/users/:id', requireAdmin, requireRole('super_admin'), AdminController.updateUser);
 router.patch('/users/:id/role', requireAdmin, requireRole('super_admin'), AdminController.updateUserRole);
+router.delete('/users/:id', requireAdmin, requireRole('super_admin'), AdminController.deleteUser);
 
 module.exports = router;

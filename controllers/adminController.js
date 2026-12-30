@@ -709,6 +709,105 @@ const AdminController = {
     }
   },
 
+  async updateUser(req, res) {
+    try {
+      const { id } = req.params;
+      const { username, name, email, role, password } = req.body || {};
+      const actor = req.session?.admin?.username || 'admin';
+      const clientIp = req.ip || req.socket.remoteAddress;
+
+      const target = await AdminModel.findById(id);
+      if (!target) {
+        return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Team member not found.' });
+      }
+
+      const cleanUsername = String(username || '').trim();
+      const cleanName = String(name || '').trim();
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanUsername || !cleanName || !cleanEmail) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Username, name, and email are required.' });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter a valid email address.' });
+      }
+
+      const isSelf = Number(id) === Number(req.session?.admin?.id);
+      const normalized = normalizeRole(role || target.role);
+      if (isSelf && normalized !== target.role) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'You cannot change your own role.' });
+      }
+
+      const byUsername = await AdminModel.findByUsername(cleanUsername);
+      if (byUsername && Number(byUsername.id) !== Number(id)) {
+        return res.status(409).json({ success: false, code: 'DUPLICATE_RECORD', message: 'Username is already taken by another account.' });
+      }
+      const byEmail = await AdminModel.findByEmail(cleanEmail);
+      if (byEmail && Number(byEmail.id) !== Number(id)) {
+        return res.status(409).json({ success: false, code: 'DUPLICATE_RECORD', message: 'Email is already in use by another account.' });
+      }
+
+      await AdminModel.update(id, {
+        username: cleanUsername,
+        name: cleanName,
+        email: cleanEmail,
+        role: isSelf ? target.role : normalized
+      });
+
+      if (password && String(password).trim() !== '') {
+        const pwErr = validateStrongPassword(password);
+        if (pwErr) {
+          return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: pwErr });
+        }
+        const hashedPassword = await bcrypt.hash(password, 12);
+        await AdminModel.updatePassword(id, hashedPassword);
+      }
+
+      if (isSelf && req.session?.admin) {
+        req.session.admin.username = cleanUsername;
+        req.session.admin.name = cleanName;
+        req.session.admin.email = cleanEmail;
+      }
+
+      await LogModel.addLog(actor, 'Admin User Updated', `Updated account "${cleanUsername}" (ID ${id})`, clientIp);
+      return res.json({ success: true, message: `Updated team member "${cleanUsername}".` });
+    } catch (err) {
+      console.error('[AdminController.updateUser] Error:', err);
+      return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Failed to update team member.' });
+    }
+  },
+
+  async deleteUser(req, res) {
+    try {
+      const { id } = req.params;
+      const actor = req.session?.admin?.username || 'admin';
+      const clientIp = req.ip || req.socket.remoteAddress;
+
+      if (Number(id) === Number(req.session?.admin?.id)) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'You cannot delete your own account.' });
+      }
+
+      const target = await AdminModel.findById(id);
+      if (!target) {
+        return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Team member not found.' });
+      }
+
+      if (target.role === 'super_admin') {
+        const allUsers = await AdminModel.findAll();
+        const superCount = allUsers.filter(u => u.role === 'super_admin').length;
+        if (superCount <= 1) {
+          return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Cannot delete the last remaining Super Admin.' });
+        }
+      }
+
+      await AdminModel.deleteById(id);
+      await LogModel.addLog(actor, 'Admin User Deleted', `Deleted account "${target.username}" (${target.role})`, clientIp);
+      return res.json({ success: true, message: `Deleted team member "${target.username}".` });
+    } catch (err) {
+      console.error('[AdminController.deleteUser] Error:', err);
+      return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Failed to delete team member.' });
+    }
+  },
+
   async getSessionStatus(req, res) {
     if (req.session && req.session.admin) {
       return res.json({
