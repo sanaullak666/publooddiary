@@ -24,28 +24,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Update WhatsApp links based on user selections
+  // Update WhatsApp links based on user selections (fixed + dynamically added admin numbers)
   function updateWhatsAppButtons() {
     const bloodGroup = bloodGroupSelect ? bloodGroupSelect.value.trim() : '';
     const department = deptSelect ? deptSelect.value.trim() : '';
     const notes = notesInput ? notesInput.value.trim() : '';
+    const waButtons = document.querySelectorAll('.whatsapp-actions a[data-wa-phone]');
 
     if (!bloodGroup) {
       if (previewText) {
         previewText.innerHTML = 'Please select a blood group above to enable WhatsApp request buttons.';
       }
-      if (btnWa1) {
-        btnWa1.classList.add('disabled');
-        btnWa1.style.opacity = '0.5';
-        btnWa1.style.pointerEvents = 'none';
-        btnWa1.removeAttribute('href');
-      }
-      if (btnWa2) {
-        btnWa2.classList.add('disabled');
-        btnWa2.style.opacity = '0.5';
-        btnWa2.style.pointerEvents = 'none';
-        btnWa2.removeAttribute('href');
-      }
+      waButtons.forEach(btn => {
+        btn.classList.add('disabled');
+        btn.style.opacity = '0.5';
+        btn.style.pointerEvents = 'none';
+        btn.removeAttribute('href');
+      });
       return;
     }
 
@@ -59,8 +54,6 @@ document.addEventListener('DOMContentLoaded', () => {
     msg += `\nPlease assist with available voluntary blood donors.`;
 
     const encodedMsg = encodeURIComponent(msg);
-    const waUrl1 = `https://wa.me/919188382205?text=${encodedMsg}`;
-    const waUrl2 = `https://wa.me/919444470765?text=${encodedMsg}`;
 
     if (previewText) {
       const safeBg = window.escapeHtml ? window.escapeHtml(bloodGroup) : bloodGroup;
@@ -68,19 +61,14 @@ document.addEventListener('DOMContentLoaded', () => {
       previewText.innerHTML = `<strong>Selected Blood Group:</strong> <span class="blood-badge" style="font-size:1.05rem; padding:4px 10px; margin-left:6px;">${safeBg}</span> ${safeDept ? `(${safeDept})` : ''}<br><span style="font-size:0.85rem; color:var(--text-muted); display:block; margin-top:6px;"><i class="fas fa-check-circle text-success me-1"></i> Ready to send request to Admin via WhatsApp</span>`;
     }
 
-    if (btnWa1) {
-      btnWa1.classList.remove('disabled');
-      btnWa1.style.opacity = '1';
-      btnWa1.style.pointerEvents = 'auto';
-      btnWa1.href = waUrl1;
-    }
-
-    if (btnWa2) {
-      btnWa2.classList.remove('disabled');
-      btnWa2.style.opacity = '1';
-      btnWa2.style.pointerEvents = 'auto';
-      btnWa2.href = waUrl2;
-    }
+    waButtons.forEach(btn => {
+      const phone = String(btn.dataset.waPhone || '').replace(/\D/g, '');
+      if (!/^[6-9]\d{9}$/.test(phone)) return;
+      btn.classList.remove('disabled');
+      btn.style.opacity = '1';
+      btn.style.pointerEvents = 'auto';
+      btn.href = `https://wa.me/91${phone}?text=${encodedMsg}`;
+    });
   }
 
   // Event Listeners
