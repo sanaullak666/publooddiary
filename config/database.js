@@ -18,8 +18,33 @@ if (!fs.existsSync(dbDir)) {
 }
 
 let dbInitPromise = null;
+let dbInitialized = false;
+
+function rawQuery(sql, params = []) {
+  if (dbType === 'mysql') {
+    return pool.query(sql, params);
+  }
+  return new Promise((resolve, reject) => {
+    const lowerSql = sql.trim().toLowerCase();
+    if (lowerSql.startsWith('select') || lowerSql.startsWith('pragma')) {
+      sqliteDb.all(sql, params, (err, rows) => {
+        if (err) return reject(err);
+        resolve([rows]);
+      });
+    } else {
+      sqliteDb.run(sql, params, function (err) {
+        if (err) return reject(err);
+        resolve([{
+          affectedRows: this.changes,
+          insertId: this.lastID
+        }]);
+      });
+    }
+  });
+}
 
 function ensureDatabase() {
+  if (dbInitialized) return Promise.resolve();
   if (!dbInitPromise) {
     dbInitPromise = initDatabase().catch(err => {
       dbInitPromise = null;
@@ -34,26 +59,7 @@ const db = {
 
   async query(sql, params = []) {
     await ensureDatabase();
-    if (dbType === 'mysql') {
-      return await pool.query(sql, params);
-    }
-    return new Promise((resolve, reject) => {
-      const lowerSql = sql.trim().toLowerCase();
-      if (lowerSql.startsWith('select') || lowerSql.startsWith('pragma')) {
-        sqliteDb.all(sql, params, (err, rows) => {
-          if (err) return reject(err);
-          resolve([rows]);
-        });
-      } else {
-        sqliteDb.run(sql, params, function (err) {
-          if (err) return reject(err);
-          resolve([{
-            affectedRows: this.changes,
-            insertId: this.lastID
-          }]);
-        });
-      }
-    });
+    return rawQuery(sql, params);
   },
 
   async execute(sql, params = []) {
@@ -62,7 +68,11 @@ const db = {
 };
 
 async function initDatabase() {
-  if (sqliteDb && (dbType === 'sqlite' || pool)) return;
+  if (dbInitialized) return;
+  if (sqliteDb && (dbType === 'sqlite' || pool)) {
+    dbInitialized = true;
+    return;
+  }
 
   const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
   const dbPath = isServerless ? path.join(os.tmpdir(), 'pu_blood.db') : path.join(dbDir, 'pu_blood.db');
@@ -144,6 +154,7 @@ async function initDatabase() {
   }
 
   await seedDefaultAdmin();
+  dbInitialized = true;
 }
 
 async function addMySqlColumnIfMissing(table, column, definition) {
@@ -159,10 +170,10 @@ async function addMySqlColumnIfMissing(table, column, definition) {
 
 async function addSqliteColumnIfMissing(table, column, definition) {
   try {
-    const [rows] = await db.query(`PRAGMA table_info(${table})`);
+    const [rows] = await rawQuery(`PRAGMA table_info(${table})`);
     const exists = Array.isArray(rows) && rows.some(r => r.name === column);
     if (!exists) {
-      await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+      await rawQuery(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
     }
   } catch (e) {
     // Ignore if already exists
@@ -402,12 +413,12 @@ async function setupTablesSQLite() {
     );
   `;
 
-  await db.query(createAdmins);
-  await db.query(createDonors);
-  await db.query(createHistory);
-  await db.query(createLogs);
-  await db.query(createPendingUpdates);
-  await db.query(createSettings);
+  await rawQuery(createAdmins);
+  await rawQuery(createDonors);
+  await rawQuery(createHistory);
+  await rawQuery(createLogs);
+  await rawQuery(createPendingUpdates);
+  await rawQuery(createSettings);
 
   // Additive migrations for existing SQLite databases
   await addSqliteColumnIfMissing('donors', 'user_type', "TEXT DEFAULT 'student'");
@@ -428,14 +439,14 @@ async function setupTablesSQLite() {
 
 async function seedDefaultAdmin() {
   try {
-    await db.query("UPDATE admins SET role = 'coordinator' WHERE LOWER(role) = 'staff'");
-    const [rows] = await db.query('SELECT id FROM admins LIMIT 1');
+    await rawQuery("UPDATE admins SET role = 'coordinator' WHERE LOWER(role) = 'staff'");
+    const [rows] = await rawQuery('SELECT id FROM admins LIMIT 1');
     if (!rows || rows.length === 0) {
       const username = process.env.DEFAULT_ADMIN_USERNAME || 'admin';
       const email = process.env.DEFAULT_ADMIN_EMAIL || 'nss@pondiuni.edu.in';
       const rawPassword = process.env.DEFAULT_ADMIN_PASSWORD || crypto.randomBytes(12).toString('base64url');
       const hashedPassword = await bcrypt.hash(rawPassword, 12);
-      await db.query(
+      await rawQuery(
         'INSERT INTO admins (username, password, email, name, role) VALUES (?, ?, ?, ?, ?)',
         [username, hashedPassword, email, 'Super Admin', 'super_admin']
       );

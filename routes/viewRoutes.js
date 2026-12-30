@@ -28,7 +28,10 @@ router.get('/', async (req, res) => {
 
   let extraLinesHtml = '';
   try {
-    const contacts = await AdminModel.getPublicContactNumbers();
+    const contacts = await Promise.race([
+      AdminModel.getPublicContactNumbers(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), 3000))
+    ]);
     extraLinesHtml = contacts.map((num, idx) => {
       const clean = String(num).replace(/\D/g, '');
       if (!/^[6-9]\d{9}$/.test(clean)) return '';
