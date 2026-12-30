@@ -57,8 +57,29 @@
     return cleanText(val).toLowerCase();
   }
 
+  function toIsoDateString(val) {
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      const y = val.getFullYear();
+      const m = String(val.getMonth() + 1).padStart(2, '0');
+      const d = String(val.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    const s = cleanText(val);
+    if (!s) return '';
+    const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(s);
+    if (isoMatch) return isoMatch[1];
+    const parsed = new Date(s);
+    if (!isNaN(parsed.getTime())) {
+      const y = parsed.getFullYear();
+      const m = String(parsed.getMonth() + 1).padStart(2, '0');
+      const d = String(parsed.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    return s;
+  }
+
   function parseIsoDateParts(dateStr) {
-    const s = cleanText(dateStr);
+    const s = toIsoDateString(dateStr);
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
     if (!m) return null;
     const year = Number(m[1]);
@@ -108,7 +129,18 @@
    */
   function getDonationEligibility(lastDonatedDateStr, gender = '') {
     const waitDays = getWaitingDaysForGender(gender);
-    const cleaned = cleanText(lastDonatedDateStr);
+    if (lastDonatedDateStr === null || lastDonatedDateStr === undefined) {
+      return {
+        eligible: true,
+        daysSince: null,
+        daysRemaining: 0,
+        waitDays,
+        nextEligibleDate: null,
+        text: 'Eligible to Donate',
+        message: 'Eligible to donate now.'
+      };
+    }
+    const cleaned = lastDonatedDateStr instanceof Date ? toIsoDateString(lastDonatedDateStr) : cleanText(lastDonatedDateStr);
     if (!cleaned || cleaned === 'Never' || cleaned === 'N/A') {
       return {
         eligible: true,
@@ -121,7 +153,7 @@
       };
     }
 
-    const parts = parseIsoDateParts(cleaned.slice(0, 10));
+    const parts = parseIsoDateParts(cleaned);
     if (!parts) {
       return {
         eligible: true,
