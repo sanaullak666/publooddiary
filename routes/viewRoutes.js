@@ -3,22 +3,56 @@ const path = require('path');
 const fs = require('fs');
 const router = express.Router();
 const { requireAdmin } = require('../middleware/authMiddleware');
+const AdminModel = require('../models/adminModel');
 
-function sendView(res, filename) {
+function resolveViewPath(filename) {
   const possiblePaths = [
     path.join(__dirname, '..', 'views', filename),
     path.join(process.cwd(), 'views', filename)
   ];
   for (const p of possiblePaths) {
-    if (fs.existsSync(p)) {
-      return res.sendFile(p);
-    }
+    if (fs.existsSync(p)) return p;
   }
+  return null;
+}
+
+function sendView(res, filename) {
+  const p = resolveViewPath(filename);
+  if (p) return res.sendFile(p);
   return res.status(404).send('View file not found');
 }
 
-router.get('/', (req, res) => {
-  sendView(res, 'index.html');
+router.get('/', async (req, res) => {
+  const viewPath = resolveViewPath('index.html');
+  if (!viewPath) return res.status(404).send('View file not found');
+
+  let extraLinesHtml = '';
+  try {
+    const contacts = await AdminModel.getPublicContactNumbers();
+    extraLinesHtml = contacts.map((num, idx) => {
+      const clean = String(num).replace(/\D/g, '');
+      if (!/^[6-9]\d{9}$/.test(clean)) return '';
+      return `
+        <div class="admin-line">
+          <h3><i class="fab fa-whatsapp"></i> Admin Line ${idx + 3}</h3>
+          <p class="admin-number">+91 ${clean}</p>
+          <div class="admin-line-actions">
+            <a href="tel:${clean}" class="btn btn-sm btn-outline-red"><i class="fas fa-phone"></i> Call</a>
+            <a href="https://wa.me/91${clean}?text=Hello%20Admin,%20I%20need%20blood%20donor%20assistance." target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-wa"><i class="fab fa-whatsapp"></i> WhatsApp</a>
+          </div>
+        </div>`;
+    }).join('');
+  } catch (err) {
+    console.error('[ViewRoutes] Failed to load extra admin contact lines:', err.message);
+  }
+
+  try {
+    const rawHtml = fs.readFileSync(viewPath, 'utf8');
+    const html = rawHtml.replace('<!-- EXTRA_ADMIN_LINES -->', extraLinesHtml);
+    return res.type('html').send(html);
+  } catch (err) {
+    return res.sendFile(viewPath);
+  }
 });
 
 router.get('/register', (req, res) => {
@@ -68,8 +102,8 @@ router.get('/dev/gallery', (req, res) => {
 
 router.get(['/favicon.ico', '/favicon.png'], (req, res) => {
   const possibleFavicons = [
-    path.join(__dirname, '..', 'public', 'images', 'nsslogo.jpg'),
-    path.join(process.cwd(), 'public', 'images', 'nsslogo.jpg')
+    path.join(__dirname, '..', 'public', 'images', 'pu-blood-diary-favicon.png'),
+    path.join(process.cwd(), 'public', 'images', 'pu-blood-diary-favicon.png')
   ];
   for (const p of possibleFavicons) {
     if (fs.existsSync(p)) return res.sendFile(p);
